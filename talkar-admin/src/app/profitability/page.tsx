@@ -881,10 +881,17 @@ const PERIODS = [
   { value: "week", label: "Last 7 Days" },
   { value: "month", label: "This Month" },
   { value: "all", label: "All Time" },
+  { value: "custom", label: "Custom" },
 ];
 
 export default function ProfitabilityPage() {
   const [period, setPeriod] = useState("month");
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [data, setData] = useState<ProfitData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -925,10 +932,17 @@ export default function ProfitabilityPage() {
     setGlobalSettingsInput(JSON.stringify(newOverrides, null, 2));
   };
 
-  const fetchData = async (p: string) => {
+  const fetchData = async (p: string, sDate = startDate, eDate = endDate) => {
+    if (p === "custom" && (!sDate || !eDate || sDate > eDate)) {
+      return;
+    }
     setLoading(true);
     try {
-      const res = await adminFetch(`/admin/profitability?period=${p}`);
+      const qs =
+        p === "custom"
+          ? `period=custom&start_date=${encodeURIComponent(sDate)}&end_date=${encodeURIComponent(eDate)}`
+          : `period=${p}`;
+      const res = await adminFetch(`/admin/profitability?${qs}`);
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -941,8 +955,8 @@ export default function ProfitabilityPage() {
   };
 
   useEffect(() => {
-    fetchData(period);
-  }, [period]);
+    fetchData(period, startDate, endDate);
+  }, [period, startDate, endDate]);
 
   const toggleCustomer = (id: number) => {
     setExpandedIds((prev) => {
@@ -1031,8 +1045,8 @@ export default function ProfitabilityPage() {
                 key={p.value}
                 onClick={() => setPeriod(p.value)}
                 className={`px-3 py-1.5 rounded-lg transition-all font-semibold cursor-pointer ${period === p.value
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 {p.label}
@@ -1040,11 +1054,33 @@ export default function ProfitabilityPage() {
             ))}
           </div>
 
+          {period === "custom" && (
+            <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 text-xs">
+              <input
+                type="date"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="text-xs text-slate-700 font-medium bg-transparent outline-none cursor-pointer"
+                aria-label="Start date"
+              />
+              <span className="text-slate-400">to</span>
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="text-xs text-slate-700 font-medium bg-transparent outline-none cursor-pointer"
+                aria-label="End date"
+              />
+            </div>
+          )}
+
           {/* Refresh Button */}
           <Button
             variant="outline"
             size="sm"
-            onClick={() => fetchData(period)}
+            onClick={() => fetchData(period, startDate, endDate)}
             className="h-9 w-9 p-0 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-xs cursor-pointer rounded-xl"
             title="Refresh metrics"
           >
@@ -1187,10 +1223,10 @@ export default function ProfitabilityPage() {
             </div>
             <div
               className={`text-2xl font-black mt-2 ${s.gross_margin_pct >= 50
-                  ? "text-emerald-700"
-                  : s.gross_margin_pct >= 30
-                    ? "text-amber-700"
-                    : "text-rose-600"
+                ? "text-emerald-700"
+                : s.gross_margin_pct >= 30
+                  ? "text-amber-700"
+                  : "text-rose-600"
                 }`}
             >
               {pct(s.gross_margin_pct)}
@@ -1198,10 +1234,10 @@ export default function ProfitabilityPage() {
             <div className="mt-2 w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${s.gross_margin_pct >= 50
-                    ? "bg-emerald-500"
-                    : s.gross_margin_pct >= 30
-                      ? "bg-amber-500"
-                      : "bg-rose-500"
+                  ? "bg-emerald-500"
+                  : s.gross_margin_pct >= 30
+                    ? "bg-amber-500"
+                    : "bg-rose-500"
                   }`}
                 style={{ width: `${Math.max(0, Math.min(100, s.gross_margin_pct))}%` }}
               />
@@ -1263,8 +1299,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("all")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${marginFilter === "all"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 All
@@ -1272,8 +1308,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("healthy")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1 ${marginFilter === "healthy"
-                    ? "bg-white text-emerald-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-emerald-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -1282,8 +1318,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("moderate")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1 ${marginFilter === "moderate"
-                    ? "bg-white text-amber-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-amber-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -1292,8 +1328,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("loss")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1 ${marginFilter === "loss"
-                    ? "bg-white text-rose-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-rose-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />

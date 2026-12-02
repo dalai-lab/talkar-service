@@ -1945,7 +1945,9 @@ def _estimate_call_cost_inr(
 
 @router.get("/profitability")
 async def get_profitability(
-    period: str = "month",   # "today" | "week" | "month" | "all"
+    period: str = "month",   # "today" | "week" | "month" | "all" | "custom"
+    start_date: str | None = None,
+    end_date: str | None = None,
     db: AsyncSession = Depends(get_db),
     current_admin: TalkarAdmin = Depends(get_current_admin),
 ):
@@ -1962,14 +1964,33 @@ async def get_profitability(
 
     # --- Date filter ---
     now = datetime.now(timezone.utc)
-    if period == "today":
+    since = None
+    until = None
+    if period == "custom" or start_date or end_date:
+        if start_date:
+            try:
+                dt_start = datetime.fromisoformat(start_date.strip())
+                if dt_start.tzinfo is None:
+                    dt_start = dt_start.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=timezone.utc)
+                since = dt_start
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid start_date format. Use YYYY-MM-DD.")
+        if end_date:
+            try:
+                dt_end = datetime.fromisoformat(end_date.strip())
+                if dt_end.tzinfo is None:
+                    dt_end = dt_end.replace(hour=23, minute=59, second=59, microsecond=999999, tzinfo=timezone.utc)
+                until = dt_end
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid end_date format. Use YYYY-MM-DD.")
+        if since and until and since > until:
+            raise HTTPException(status_code=400, detail="start_date cannot be after end_date.")
+    elif period == "today":
         since = now.replace(hour=0, minute=0, second=0, microsecond=0)
     elif period == "week":
         since = now - timedelta(days=7)
     elif period == "month":
         since = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    else:
-        since = None
 
     from services.dograh_client import DograhSessionLocal
     import logging as _logging
@@ -1982,6 +2003,8 @@ async def get_profitability(
                            CallLog.call_type, CallLog.caller_number)
     if since:
         run_id_list_q = run_id_list_q.where(CallLog.called_at >= since)
+    if until:
+        run_id_list_q = run_id_list_q.where(CallLog.called_at <= until)
     call_rows = (await db.execute(run_id_list_q)).all()
 
     # --- Fetch subscriptions for tts_provider / llm_model per customer ---

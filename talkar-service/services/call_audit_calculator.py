@@ -554,10 +554,20 @@ VENDOR_PRICING_REGISTRY: Dict[str, Any] = {
                 "lightning",
                 "lightning-v3.1",
                 "lightning-v3",
+                "waves",
+            ],
+        },
+        "smallest_ai_lightning_pro": {
+            "provider": "smallest_ai",
+            "model": "lightning-v3.1-pro",
+            "rate_per_1k_chars": 0.0195,  # Normalized from $0.195 / 10k chars
+            "published_rate": "$0.195 / 10K chars",
+            "currency": "USD",
+            "description": "Smallest AI Lightning V3.1 Pro Waves TTS",
+            "aliases": [
                 "lightning_v3.1_pro",
                 "lightning-v3.1-pro",
                 "lightning_v3_1_pro",
-                "waves",
             ],
         },
         "sarvam_bulbul_v4": {

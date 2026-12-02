@@ -1295,6 +1295,21 @@ async def check_quota(
     db: AsyncSession = Depends(get_db),
     _token: str = Depends(verify_billing_token),
 ):
+    # Global $1.00 Platform Safety / Maintenance Gate (O(1) Redis-cached, DB fallback)
+    try:
+        from services.platform_safety_service import PlatformSafetyService
+        safety_state = await PlatformSafetyService().get_cached_or_db_state(db=db)
+        if safety_state.get("is_shutdown") and safety_state.get("block_new_calls", True):
+            return {
+                "has_quota": False,
+                "reason": "platform_safety_shutdown",
+                "maintenance_mode": True,
+                "triggered_vendor": safety_state.get("triggered_by_vendor"),
+                "message": "Talkar is temporarily paused for platform maintenance. No charges incurred.",
+            }
+    except Exception as e:
+        logger.warning(f"Platform safety gate check failed (continuing to customer quota check): {e}")
+
     result = await db.execute(select(Customer).where(Customer.dograh_org_id == data.organization_id))
     customer = result.scalar_one_or_none()
     if not customer:

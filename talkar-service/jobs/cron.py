@@ -520,4 +520,18 @@ async def poll_vendor_balances(ctx):
         logger.error(f"Error during periodic vendor balance check: {e}", exc_info=True)
 
 
+async def check_platform_safety_expiry(ctx):
+    """1-minute sweep: expires timed-out $1 test overrides & re-evaluates real vendors."""
+    from services.platform_safety_service import PlatformSafetyService
+    svc = PlatformSafetyService()
+    try:
+        state = await svc.get_cached_or_db_state()
+        if not state.get("is_shutdown"):
+            return
+        if state.get("mode") == "test_override":
+            await svc.expire_test_override_if_needed()
+    except Exception as e:
+        logger.warning(f"Platform safety expiry sweep error: {e}")
+
+
 

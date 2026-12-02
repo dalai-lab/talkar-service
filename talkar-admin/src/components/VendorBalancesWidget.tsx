@@ -6,6 +6,16 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
   Phone,
   Mic,
   Volume2,
@@ -19,6 +29,8 @@ import {
   AlertTriangle,
   XCircle,
   HelpCircle,
+  FlaskConical,
+  RotateCcw,
 } from "lucide-react";
 
 interface VendorData {
@@ -36,6 +48,25 @@ interface VendorData {
   warning_threshold: number;
   critical_threshold: number;
   checked_at?: string;
+  test_override?: boolean;
+  test_override_expires_at?: string | null;
+}
+
+interface SafetyStatusData {
+  is_shutdown: boolean;
+  mode: string;
+  floor_usd: number;
+  triggered_by_vendor?: string | null;
+  triggered_balance_usd?: number | null;
+  reason?: string | null;
+  block_new_calls: boolean;
+  test_override_vendor?: string | null;
+  test_override_balance_usd?: number | null;
+  test_override_expires_at?: string | null;
+  test_override_seconds_remaining?: number | null;
+  paused_campaign_ids: number[];
+  running_campaigns: number;
+  active_calls: number;
 }
 
 interface VendorBalancesResponse {
@@ -46,19 +77,37 @@ interface VendorBalancesResponse {
 
 export function VendorBalancesWidget() {
   const [data, setData] = useState<VendorBalancesResponse | null>(null);
+  const [safetyStatus, setSafetyStatus] = useState<SafetyStatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // $1 Safety Test modal state
+  const [testModalOpen, setTestModalOpen] = useState(false);
+  const [testVendor, setTestVendor] = useState("smallest");
+  const [testBalanceUsd, setTestBalanceUsd] = useState("0.99");
+  const [testTtlMinutes, setTestTtlMinutes] = useState("10");
+  const [testPauseCampaigns, setTestPauseCampaigns] = useState(true);
+  const [testBlockCalls, setTestBlockCalls] = useState(true);
+  const [testSubmitting, setTestSubmitting] = useState(false);
+  const [clearingSafety, setClearingSafety] = useState(false);
+  const [resumePausedOnClear, setResumePausedOnClear] = useState(true);
+
   const fetchBalances = async () => {
     try {
-      const res = await adminFetch("/admin/vendor-balances");
-      if (res.ok) {
-        const json = await res.json();
+      const [balRes, safetyRes] = await Promise.all([
+        adminFetch("/admin/vendor-balances"),
+        adminFetch("/admin/vendor-balances/safety-status"),
+      ]);
+      if (balRes.ok) {
+        const json = await balRes.json();
         setData(json);
         setError(null);
       } else {
         setError("Unable to load vendor balances");
+      }
+      if (safetyRes.ok) {
+        setSafetyStatus(await safetyRes.json());
       }
     } catch (e: any) {
       setError(e.message || "Failed to fetch balances");
@@ -71,6 +120,25 @@ export function VendorBalancesWidget() {
     fetchBalances();
   }, []);
 
+  useEffect(() => {
+    if (!safetyStatus?.is_shutdown || !safetyStatus?.test_override_seconds_remaining) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setSafetyStatus((prev) => {
+        if (!prev || prev.test_override_seconds_remaining === null || prev.test_override_seconds_remaining === undefined) {
+          return prev;
+        }
+        const next = Math.max(0, prev.test_override_seconds_remaining - 1);
+        if (next === 0) {
+          fetchBalances();
+        }
+        return { ...prev, test_override_seconds_remaining: next };
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [safetyStatus?.is_shutdown, safetyStatus?.mode]);
+
   const handleSync = async () => {
     setSyncing(true);
     try {
@@ -80,6 +148,10 @@ export function VendorBalancesWidget() {
         setData(json);
         setError(null);
       }
+      const safetyRes = await adminFetch("/admin/vendor-balances/safety-status");
+      if (safetyRes.ok) {
+        setSafetyStatus(await safetyRes.json());
+      }
     } catch (e) {
       console.error("Sync failed", e);
     } finally {
@@ -87,7 +159,65 @@ export function VendorBalancesWidget() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const handleRunSafetyTest = async () => {
+    setTestSubmitting(true);
+    try {
+      const res = await adminFetch("/admin/vendor-balances/safety-test/override", {
+        method: "POST",
+        body: JSON.stringify({
+          vendor: testVendor,
+          simulated_balance_usd: Number(testBalanceUsd) || 0.99,
+          ttl_minutes: Number(testTtlMinutes) || 10,
+          pause_campaigns: testPauseCampaigns,
+          block_new_calls: testBlockCalls,
+          notify_admins: false,
+        }),
+      });
+      if (res.ok) {
+        setTestModalOpen(false);
+        await fetchBalances();
+      } else {
+        setError("Failed to trigger $1 safety override test");
+      }
+    } catch (e: any) {
+      setError(e.message || "Safety override test failed");
+    } finally {
+      setTestSubmitting(false);
+    }
+  };
+
+  const handleClearSafety = async (forceBypass = false) => {
+    setClearingSafety(true);
+    try {
+      const res = await adminFetch("/admin/vendor-balances/safety-test/clear", {
+        method: "POST",
+        body: JSON.stringify({
+          resume_paused_campaigns: resumePausedOnClear,
+          force_bypass: forceBypass,
+        }),
+      });
+      if (res.ok) {
+        setError(null);
+        await fetchBalances();
+      } else {
+        const errJson = await res.json().catch(() => ({}));
+        setError(errJson?.detail?.message || "Cannot clear shutdown while a real vendor is below $1.00");
+      }
+    } catch (e: any) {
+      setError(e.message || "Failed to clear safety shutdown");
+    } finally {
+      setClearingSafety(false);
+    }
+  };
+
+  const getStatusBadge = (status: string, isTestOverride?: boolean) => {
+    if (isTestOverride) {
+      return (
+        <Badge className="bg-purple-50 text-purple-700 border-purple-200 font-bold flex items-center gap-1">
+          <FlaskConical className="w-3 h-3 text-purple-600" /> TEST OVERRIDE
+        </Badge>
+      );
+    }
     switch (status) {
       case "healthy":
         return (
@@ -174,6 +304,16 @@ export function VendorBalancesWidget() {
           <Button
             size="sm"
             variant="outline"
+            onClick={() => setTestModalOpen(true)}
+            disabled={loading}
+            className="h-8 text-xs border-amber-200 bg-amber-50/50 text-amber-800 hover:bg-amber-100 font-medium flex items-center gap-1.5"
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-amber-600" />
+            Test $1 Safety Stop
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             onClick={handleSync}
             disabled={syncing || loading}
             className="h-8 text-xs border-slate-200 hover:bg-slate-50 font-medium flex items-center gap-1.5"
@@ -183,6 +323,73 @@ export function VendorBalancesWidget() {
           </Button>
         </div>
       </div>
+
+      {/* Global $1.00 Platform Safety Status Banner */}
+      {safetyStatus && (
+        <div
+          className={`p-3 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            safetyStatus.is_shutdown
+              ? "bg-red-50 border-red-200 text-red-900"
+              : "bg-emerald-50/60 border-emerald-200/80 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-2">
+            {safetyStatus.is_shutdown ? (
+              <XCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+            )}
+            <div>
+              <span className="font-semibold">
+                {safetyStatus.is_shutdown
+                  ? `PLATFORM SAFETY SHUTDOWN ACTIVE (${safetyStatus.mode})`
+                  : `Platform Safety Guard: Active ($${safetyStatus.floor_usd.toFixed(2)} USD floor)`}
+              </span>
+              <span className="ml-2 text-[11px] opacity-80">
+                Running Campaigns: {safetyStatus.running_campaigns} · Active Live Calls: {safetyStatus.active_calls}
+              </span>
+              {safetyStatus.is_shutdown && safetyStatus.reason && (
+                <div className="text-[11px] mt-0.5 text-red-700">
+                  {safetyStatus.reason}
+                  {safetyStatus.paused_campaign_ids.length > 0 &&
+                    ` · Paused ${safetyStatus.paused_campaign_ids.length} campaign(s)`}
+                  {safetyStatus.test_override_seconds_remaining !== null &&
+                    safetyStatus.test_override_seconds_remaining !== undefined &&
+                    ` · Auto-expires in ${Math.floor(safetyStatus.test_override_seconds_remaining / 60)}m ${
+                      safetyStatus.test_override_seconds_remaining % 60
+                    }s`}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {safetyStatus.is_shutdown && (
+            <div className="flex items-center gap-3 flex-shrink-0">
+              {safetyStatus.paused_campaign_ids.length > 0 && (
+                <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={resumePausedOnClear}
+                    onChange={(e) => setResumePausedOnClear(e.target.checked)}
+                    className="rounded border-red-300"
+                  />
+                  Resume {safetyStatus.paused_campaign_ids.length} paused
+                </label>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleClearSafety(false)}
+                disabled={clearingSafety}
+                className="h-7 text-xs bg-white border-red-300 text-red-800 hover:bg-red-100 flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                {clearingSafety ? "Restoring..." : "Clear & Restore"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
@@ -205,7 +412,7 @@ export function VendorBalancesWidget() {
                 <p className="text-[10px] text-slate-400">Carrier Trunking</p>
               </div>
             </div>
-            {getStatusBadge(plivo?.status || "not_configured")}
+            {getStatusBadge(plivo?.status || "not_configured", plivo?.test_override)}
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-1 space-y-3">
             <div>
@@ -264,7 +471,7 @@ export function VendorBalancesWidget() {
                 <p className="text-[10px] text-slate-400">Live Transcription</p>
               </div>
             </div>
-            {getStatusBadge(deepgram?.status || "not_configured")}
+            {getStatusBadge(deepgram?.status || "not_configured", deepgram?.test_override)}
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-1 space-y-3">
             <div>
@@ -319,7 +526,7 @@ export function VendorBalancesWidget() {
                 <p className="text-[10px] text-slate-400">Premium Voice Synthesis</p>
               </div>
             </div>
-            {getStatusBadge(elevenlabs?.status || "not_configured")}
+            {getStatusBadge(elevenlabs?.status || "not_configured", elevenlabs?.test_override)}
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-1 space-y-3">
             <div>
@@ -392,7 +599,7 @@ export function VendorBalancesWidget() {
                 <p className="text-[10px] text-slate-400">Waves & Lightning TTS</p>
               </div>
             </div>
-            {getStatusBadge(smallest?.status || "not_configured")}
+            {getStatusBadge(smallest?.status || "not_configured", smallest?.test_override)}
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-1 space-y-3">
             <div>
@@ -474,7 +681,7 @@ export function VendorBalancesWidget() {
                 <p className="text-[10px] text-slate-400">LLM Reasoning & STT</p>
               </div>
             </div>
-            {getStatusBadge(openai?.status || "not_configured")}
+            {getStatusBadge(openai?.status || "not_configured", openai?.test_override)}
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-1 space-y-3">
             <div>
@@ -530,7 +737,7 @@ export function VendorBalancesWidget() {
                 <p className="text-[10px] text-slate-400">Indic LLM, STT & Bulbul TTS</p>
               </div>
             </div>
-            {getStatusBadge(sarvam?.status || "not_configured")}
+            {getStatusBadge(sarvam?.status || "not_configured", sarvam?.test_override)}
           </CardHeader>
           <CardContent className="px-4 pb-4 pt-1 space-y-3">
             <div>
@@ -572,6 +779,130 @@ export function VendorBalancesWidget() {
           </CardContent>
         </Card>
       </div>
+
+      {/* $1.00 Safety Override Test Dialog */}
+      <Dialog open={testModalOpen} onOpenChange={setTestModalOpen}>
+        <DialogContent className="sm:max-w-md bg-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <FlaskConical className="w-4 h-4 text-amber-600" />
+              Test $1.00 Platform Safety Stop
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Simulate a vendor balance dropping below $1.00 USD without corrupting historical snapshots.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1 text-xs">
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+              Live impact right now: <strong>{safetyStatus?.running_campaigns ?? 0}</strong> running/syncing
+              campaign(s), <strong>{safetyStatus?.active_calls ?? 0}</strong> active live call(s) (active calls
+              finish naturally).
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Target Vendor</Label>
+              <select
+                value={testVendor}
+                onChange={(e) => setTestVendor(e.target.value)}
+                className="w-full h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs"
+              >
+                <option value="smallest">Smallest AI (Waves TTS)</option>
+                <option value="plivo">Plivo Telephony</option>
+                <option value="deepgram">Deepgram STT</option>
+                <option value="sarvam">Sarvam AI</option>
+                <option value="elevenlabs">ElevenLabs Voice TTS</option>
+                <option value="openai">OpenAI Intelligence</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Simulated Balance (USD)</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="5"
+                  value={testBalanceUsd}
+                  onChange={(e) => setTestBalanceUsd(e.target.value)}
+                  className="h-8 text-xs font-mono"
+                />
+                {["0.99", "0.50", "0.00"].map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setTestBalanceUsd(preset)}
+                    className="h-8 text-[11px] font-mono px-2"
+                  >
+                    ${preset}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Auto-Expire TTL (Minutes)</Label>
+              <div className="flex items-center gap-2">
+                {["5", "10", "30"].map((mins) => (
+                  <Button
+                    key={mins}
+                    type="button"
+                    size="sm"
+                    variant={testTtlMinutes === mins ? "default" : "outline"}
+                    onClick={() => setTestTtlMinutes(mins)}
+                    className="h-7 text-xs px-3"
+                  >
+                    {mins}m
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={testPauseCampaigns}
+                  onChange={(e) => setTestPauseCampaigns(e.target.checked)}
+                />
+                <span>Pause running campaigns gracefully</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={testBlockCalls}
+                  onChange={(e) => setTestBlockCalls(e.target.checked)}
+                />
+                <span>Block new call starts (/billing/check-quota)</span>
+              </label>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setTestModalOpen(false)}
+              className="h-8 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={testSubmitting}
+              onClick={handleRunSafetyTest}
+              className="h-8 text-xs bg-red-600 hover:bg-red-700 text-white"
+            >
+              {testSubmitting ? "Triggering..." : "Trigger Safety Override"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -356,3 +356,41 @@ class VendorAlertState(Base):
     last_delivery_status = Column(String(16), default="success")
     last_delivery_error = Column(Text, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PlatformSafetyState(Base):
+    __tablename__ = "platform_safety_state"
+
+    id = Column(Integer, primary_key=True, default=1)
+    is_shutdown = Column(Boolean, nullable=False, default=False)
+    mode = Column(String(32), nullable=False, default="normal")
+    floor_usd = Column(Numeric(10, 4), nullable=False, default=1.0000)
+    triggered_by_vendor = Column(String(32), nullable=True)
+    triggered_balance_usd = Column(Numeric(12, 4), nullable=True)
+    breached_vendors = Column(JSON, nullable=False, default=list)
+    reason = Column(Text, nullable=True)
+    auto_pause_campaigns = Column(Boolean, nullable=False, default=True)
+    block_new_calls = Column(Boolean, nullable=False, default=True)
+    test_override_vendor = Column(String(32), nullable=True)
+    test_override_balance_usd = Column(Numeric(12, 4), nullable=True)
+    test_override_expires_at = Column(DateTime(timezone=True), nullable=True)
+    triggered_at = Column(DateTime(timezone=True), nullable=True)
+    triggered_by_admin = Column(String(255), nullable=True)
+    cleared_at = Column(DateTime(timezone=True), nullable=True)
+    cleared_by_admin = Column(String(255), nullable=True)
+    paused_campaign_ids = Column(JSON, nullable=False, default=list)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PlatformSafetyEvent(Base):
+    __tablename__ = "platform_safety_events"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    event_type = Column(String(64), nullable=False)
+    mode = Column(String(32), nullable=False)
+    triggered_by_vendor = Column(String(32), nullable=True)
+    simulated_balance_usd = Column(Numeric(12, 4), nullable=True)
+    actor_email = Column(String(255), nullable=True)
+    affected_campaign_ids = Column(JSON, nullable=False, default=list)
+    details = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

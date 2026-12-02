@@ -971,11 +971,18 @@ class VendorBalanceService:
 
                 await session.commit()
 
-            # 4. Cache infrastructure status in Redis for campaign pre-flight checks
+            # 4. Evaluate $1.00 Platform Safety Floor & Cache status in Redis
+            from services.platform_safety_service import PlatformSafetyService
+            safety_service = PlatformSafetyService()
+            safety_state = await safety_service.evaluate_vendor_results(results)
+            overrides = await safety_service.get_active_overrides()
+
             summary = self._build_summary(results, now)
+            self._apply_override_overlay(summary, overrides)
+            summary["platform_safety"] = safety_state
             if redis_conn:
                 try:
-                    await redis_conn.set(INFRA_HEALTH_KEY, "true" if all_healthy else "false", ex=3600)
+                    await redis_conn.set(INFRA_HEALTH_KEY, "true" if (all_healthy and not safety_state.get("is_shutdown")) else "false", ex=3600)
                     await redis_conn.set(INFRA_STATUS_KEY, json.dumps(summary, default=str), ex=3600)
                 except Exception as e:
                     logger.debug(f"[VENDOR BALANCE] Failed to cache Redis status: {e}")
@@ -1080,6 +1087,25 @@ class VendorBalanceService:
         state.current_tier = new_tier
         state.updated_at = now
 
+    @staticmethod
+    def _apply_override_overlay(summary: dict[str, Any], overrides: dict[str, dict[str, Any]]) -> None:
+        """Overlay active $1 test overrides in memory without mutating DB snapshots (EC-25)."""
+        if not overrides:
+            return
+        vendors = summary.get("vendors", {})
+        for v_name, ov in overrides.items():
+            if v_name in vendors:
+                sim_bal = float(ov.get("balance_usd", 0.99))
+                vendors[v_name]["balance"] = sim_bal
+                vendors[v_name]["units"] = "USD"
+                vendors[v_name]["status"] = "critical" if sim_bal < 1.0 else vendors[v_name].get("status", "healthy")
+                vendors[v_name]["test_override"] = True
+                vendors[v_name]["test_override_expires_at"] = ov.get("expires_at")
+                vendors[v_name]["error_message"] = f"TEST OVERRIDE (${sim_bal:.2f} USD simulated)"
+        summary["overall_healthy"] = all(
+            v.get("status") in ("healthy", "payg_active", "not_configured") for v in vendors.values()
+        )
+
     def _build_summary(self, results: list[VendorCheckResult], checked_at: datetime) -> dict[str, Any]:
         vendors_dict = {}
         for r in results:
@@ -1167,13 +1193,22 @@ class VendorBalanceService:
                             "checked_at": now.isoformat(),
                         }
 
-                return {
+                summary = {
                     "updated_at": now.isoformat(),
                     "overall_healthy": all(
                         v["status"] in ("healthy", "payg_active", "not_configured") for v in vendors_dict.values()
                     ),
                     "vendors": vendors_dict,
                 }
+                try:
+                    from services.platform_safety_service import PlatformSafetyService
+                    safety_service = PlatformSafetyService()
+                    overrides = await safety_service.get_active_overrides()
+                    self._apply_override_overlay(summary, overrides)
+                    summary["platform_safety"] = await safety_service.get_cached_or_db_state(db=session)
+                except Exception as e:
+                    logger.debug(f"[VENDOR BALANCE] Safety overlay failed: {e}")
+                return summary
         except Exception as e:
             logger.error(f"[VENDOR BALANCE] Failed to get latest summary from DB: {e}")
             return {

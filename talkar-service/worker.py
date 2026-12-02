@@ -9,7 +9,8 @@ from jobs.cron import (
     dispatch_scheduled_reports,
     dispatch_scheduled_announcements,
     bill_monthly_phone_numbers,
-    poll_vendor_balances
+    poll_vendor_balances,
+    check_platform_safety_expiry,
 )
 from db.session import engine
 from config import settings
@@ -65,7 +66,10 @@ class WorkerSettings:
         cron(bill_monthly_phone_numbers, minute=30, hour=3),
 
         # 8H: Upstream Vendor Infrastructure Balance Monitoring (Every 30 minutes)
-        cron(poll_vendor_balances, minute={0, 30})
+        cron(poll_vendor_balances, minute={0, 30}),
+
+        # 8I: Platform Safety Test Override TTL Expiry Sweep (Every 1 minute; no-ops unless shutdown active)
+        cron(check_platform_safety_expiry, minute=None, second=15),
     ]
     redis_settings = redis_settings
     on_startup = startup
