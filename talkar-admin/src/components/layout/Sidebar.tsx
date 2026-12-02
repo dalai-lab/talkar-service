@@ -18,10 +18,12 @@ import {
   BookOpen,
   Receipt,
   Key,
+  LayoutDashboard,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 
 const NAV_ITEMS = [
+  { title: "Overview", href: "/overview", icon: LayoutDashboard, badge: null },
   { title: "Applications", href: "/applications", icon: ListTodo, badge: null },
   { title: "Customers", href: "/customers", icon: Users, badge: null },
   { title: "Announcements", href: "/announcements", icon: Megaphone, badge: null },

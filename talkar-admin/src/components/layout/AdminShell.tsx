@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { ShieldCheck, LogOut, ChevronRight } from "lucide-react";
 
 const ROUTE_NAMES: Record<string, string> = {
+  "/overview": "Platform Command Center",
   "/applications": "Applications Queue",
   "/customers": "Customer Directory",
   "/support-requests": "Support & Feature Requests",

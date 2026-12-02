@@ -8,7 +8,7 @@ export function middleware(request: NextRequest) {
   // Allow login route
   if (pathname === "/login") {
     if (token) {
-      return NextResponse.redirect(new URL("/applications", request.url));
+      return NextResponse.redirect(new URL("/overview", request.url));
     }
     return NextResponse.next();
   }

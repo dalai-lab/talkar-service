@@ -30,7 +30,7 @@ export default function AdminLoginPage() {
       if (res.ok) {
         const data = await res.json();
         document.cookie = `talkar_admin_token=${data.access_token}; path=/; max-age=86400; SameSite=Lax`;
-        window.location.href = "/applications";
+        window.location.href = "/overview";
       } else {
         const err = await res.json().catch(() => ({}));
         setError(err.detail || "Invalid credentials. Please verify your admin details.");

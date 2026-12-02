@@ -1635,6 +1635,86 @@ async def mark_ready(customer_id: int, data: MarkReadyRequest, db: AsyncSession 
 
 # --- WALLET / STATS ---
 
+@router.get("/overview/summary")
+async def get_admin_overview_summary(
+    db: AsyncSession = Depends(get_db),
+    current_admin: TalkarAdmin = Depends(get_current_admin),
+):
+    """Single-shot executive KPIs for the Talkar Admin Overview Command Center."""
+    from datetime import datetime, timezone
+    from services.platform_safety_service import PlatformSafetyService
+
+    now = datetime.now(timezone.utc)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    safety_svc = PlatformSafetyService()
+    safety_state = await safety_svc.get_cached_or_db_state(db=db)
+    live_counts = await safety_svc.get_voice_agent_live_counts()
+
+    # All-time & today call metrics (excluding test accounts)
+    all_calls_res = await db.execute(
+        select(
+            func.count(CallLog.id),
+            func.coalesce(func.sum(CallLog.duration_seconds), 0),
+            func.coalesce(func.sum(CallLog.cost_to_customer_paise), 0),
+        )
+        .join(Customer, CallLog.customer_id == Customer.id)
+        .where(Customer.is_test_account == False)
+    )
+    total_calls_all, total_secs_all, total_rev_all = all_calls_res.one()
+
+    today_calls_res = await db.execute(
+        select(
+            func.count(CallLog.id),
+            func.coalesce(func.sum(CallLog.duration_seconds), 0),
+            func.coalesce(func.sum(CallLog.cost_to_customer_paise), 0),
+        )
+        .join(Customer, CallLog.customer_id == Customer.id)
+        .where(Customer.is_test_account == False, CallLog.called_at >= today_start)
+    )
+    total_calls_today, total_secs_today, total_rev_today = today_calls_res.one()
+
+    # Wallet float & alerts
+    wallet_sum_res = await db.execute(select(func.coalesce(func.sum(Wallet.balance_paise), 0)))
+    total_balance_paise = int(wallet_sum_res.scalar() or 0)
+
+    low_w_res = await db.execute(
+        select(func.count(Wallet.id)).where(Wallet.balance_paise > 0, Wallet.balance_paise < 50000)
+    )
+    zero_w_res = await db.execute(
+        select(func.count(Wallet.id)).where(Wallet.balance_paise <= 0)
+    )
+
+    # Customer & application counts
+    active_cust_res = await db.execute(
+        select(func.count(Customer.id)).where(
+            Customer.is_test_account == False,
+            Customer.status == "active",
+        )
+    )
+    pending_apps_res = await db.execute(
+        select(func.count(Customer.id)).where(Customer.status == "pending_approval")
+    )
+
+    return {
+        "active_live_calls": live_counts.get("active_calls", 0),
+        "running_campaigns": live_counts.get("running_campaigns", 0),
+        "total_calls_all_time": int(total_calls_all or 0),
+        "total_minutes_all_time": round(float(total_secs_all or 0) / 60.0, 1),
+        "total_revenue_all_time_paise": int(total_rev_all or 0),
+        "total_calls_today": int(total_calls_today or 0),
+        "total_minutes_today": round(float(total_secs_today or 0) / 60.0, 1),
+        "total_revenue_today_paise": int(total_rev_today or 0),
+        "total_platform_balance_paise": total_balance_paise,
+        "low_balance_wallets_count": int(low_w_res.scalar() or 0),
+        "zero_balance_wallets_count": int(zero_w_res.scalar() or 0),
+        "active_customers_count": int(active_cust_res.scalar() or 0),
+        "pending_applications_count": int(pending_apps_res.scalar() or 0),
+        "safety_status": safety_state,
+        "updated_at": now.isoformat(),
+    }
+
+
 @router.get("/wallet/overview")
 async def get_wallet_overview(db: AsyncSession = Depends(get_db), current_admin: TalkarAdmin = Depends(get_current_admin)):
     result = await db.execute(select(func.sum(Wallet.balance_paise)))
