@@ -773,7 +773,12 @@ class PlatformSafetyService:
                         text("SELECT COUNT(*) FROM campaigns WHERE state IN ('running', 'syncing')")
                     )
                     r_res = await dsession.execute(
-                        text("SELECT COUNT(*) FROM workflow_runs WHERE is_completed = FALSE AND state = 'running'")
+                        text(
+                            "SELECT COUNT(*) FROM workflow_runs "
+                            "WHERE is_completed = FALSE "
+                            "AND state IN ('running', 'initialized') "
+                            "AND created_at >= NOW() - INTERVAL '2 hours'"
+                        )
                     )
                     return {
                         "running_campaigns": int(c_res.scalar() or 0),
