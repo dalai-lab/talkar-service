@@ -31,6 +31,7 @@ import {
   HelpCircle,
   FlaskConical,
   RotateCcw,
+  PowerOff,
 } from "lucide-react";
 
 interface VendorData {
@@ -92,6 +93,12 @@ export function VendorBalancesWidget() {
   const [testSubmitting, setTestSubmitting] = useState(false);
   const [clearingSafety, setClearingSafety] = useState(false);
   const [resumePausedOnClear, setResumePausedOnClear] = useState(true);
+
+  // Manual Maintenance ("Down Talkar") modal state
+  const [maintModalOpen, setMaintModalOpen] = useState(false);
+  const [maintReason, setMaintReason] = useState("Scheduled platform maintenance");
+  const [maintPauseCampaigns, setMaintPauseCampaigns] = useState(true);
+  const [maintSubmitting, setMaintSubmitting] = useState(false);
 
   const fetchBalances = async () => {
     try {
@@ -183,6 +190,31 @@ export function VendorBalancesWidget() {
       setError(e.message || "Safety override test failed");
     } finally {
       setTestSubmitting(false);
+    }
+  };
+
+  const handleEnableMaintenance = async () => {
+    setMaintSubmitting(true);
+    try {
+      const res = await adminFetch("/admin/vendor-balances/maintenance", {
+        method: "POST",
+        body: JSON.stringify({
+          enable: true,
+          reason: maintReason.trim() || "Scheduled platform maintenance",
+          pause_campaigns: maintPauseCampaigns,
+        }),
+      });
+      if (res.ok) {
+        setMaintModalOpen(false);
+        setError(null);
+        await fetchBalances();
+      } else {
+        setError("Failed to enable maintenance mode");
+      }
+    } catch (e: any) {
+      setError(e.message || "Failed to enable maintenance mode");
+    } finally {
+      setMaintSubmitting(false);
     }
   };
 
@@ -301,6 +333,16 @@ export function VendorBalancesWidget() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setMaintModalOpen(true)}
+            disabled={loading || safetyStatus?.is_shutdown}
+            className="h-8 text-xs border-red-200 bg-red-50/60 text-red-700 hover:bg-red-100 font-medium flex items-center gap-1.5"
+          >
+            <PowerOff className="w-3.5 h-3.5 text-red-600" />
+            Maintenance Mode
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -899,6 +941,69 @@ export function VendorBalancesWidget() {
               className="h-8 text-xs bg-red-600 hover:bg-red-700 text-white"
             >
               {testSubmitting ? "Triggering..." : "Trigger Safety Override"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manual Maintenance ("Down Talkar") Confirmation Dialog */}
+      <Dialog open={maintModalOpen} onOpenChange={setMaintModalOpen}>
+        <DialogContent className="sm:max-w-md bg-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-red-700">
+              <PowerOff className="w-4 h-4 text-red-600" />
+              Enable Maintenance Mode (Pause Talkar)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Gracefully pauses all running campaigns and blocks new calls without dropping active live calls.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1 text-xs">
+            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-900">
+              Right now: <strong>{safetyStatus?.running_campaigns ?? 0}</strong> running/syncing campaign(s)
+              will be paused; <strong>{safetyStatus?.active_calls ?? 0}</strong> active live call(s) will finish
+              naturally.
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Maintenance Reason</Label>
+              <Input
+                value={maintReason}
+                onChange={(e) => setMaintReason(e.target.value)}
+                placeholder="e.g. Scheduled deployment / carrier upgrade"
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={maintPauseCampaigns}
+                onChange={(e) => setMaintPauseCampaigns(e.target.checked)}
+              />
+              <span>Gracefully pause all running campaigns</span>
+            </label>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMaintModalOpen(false)}
+              className="h-8 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={maintSubmitting}
+              onClick={handleEnableMaintenance}
+              className="h-8 text-xs bg-red-600 hover:bg-red-700 text-white"
+            >
+              {maintSubmitting ? "Pausing..." : "Pause Talkar Now"}
             </Button>
           </DialogFooter>
         </DialogContent>
