@@ -1045,8 +1045,8 @@ export default function ProfitabilityPage() {
                 key={p.value}
                 onClick={() => setPeriod(p.value)}
                 className={`px-3 py-1.5 rounded-lg transition-all font-semibold cursor-pointer ${period === p.value
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 {p.label}
@@ -1223,10 +1223,10 @@ export default function ProfitabilityPage() {
             </div>
             <div
               className={`text-2xl font-black mt-2 ${s.gross_margin_pct >= 50
-                ? "text-emerald-700"
-                : s.gross_margin_pct >= 30
-                  ? "text-amber-700"
-                  : "text-rose-600"
+                  ? "text-emerald-700"
+                  : s.gross_margin_pct >= 30
+                    ? "text-amber-700"
+                    : "text-rose-600"
                 }`}
             >
               {pct(s.gross_margin_pct)}
@@ -1234,10 +1234,10 @@ export default function ProfitabilityPage() {
             <div className="mt-2 w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${s.gross_margin_pct >= 50
-                  ? "bg-emerald-500"
-                  : s.gross_margin_pct >= 30
-                    ? "bg-amber-500"
-                    : "bg-rose-500"
+                    ? "bg-emerald-500"
+                    : s.gross_margin_pct >= 30
+                      ? "bg-amber-500"
+                      : "bg-rose-500"
                   }`}
                 style={{ width: `${Math.max(0, Math.min(100, s.gross_margin_pct))}%` }}
               />
@@ -1299,8 +1299,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("all")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${marginFilter === "all"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 All
@@ -1308,8 +1308,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("healthy")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1 ${marginFilter === "healthy"
-                  ? "bg-white text-emerald-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -1318,8 +1318,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("moderate")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1 ${marginFilter === "moderate"
-                  ? "bg-white text-amber-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-amber-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -1328,8 +1328,8 @@ export default function ProfitabilityPage() {
               <button
                 onClick={() => setMarginFilter("loss")}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer flex items-center gap-1 ${marginFilter === "loss"
-                  ? "bg-white text-rose-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-rose-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
