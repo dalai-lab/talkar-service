@@ -13,11 +13,40 @@ from typing import Optional
 import asyncio
 import json
 import logging
+import math
 import hmac
 import hashlib
 import secrets
 import time
+from decimal import Decimal, ROUND_HALF_UP
 from config import settings, CALL_BLOCK_THRESHOLD_PAISE
+
+
+def _resolve_tax_profile(notes: dict, customer: Optional[Customer], master_cust: Optional[Customer] = None) -> tuple[Optional[str], str, bool]:
+    """Resolve buyer GSTIN, state code, and SEZ flag from frozen order notes or billing entity."""
+    billing_entity = master_cust or customer
+    onb = (billing_entity.onboarding_form or {}) if billing_entity else {}
+    buyer_gstin = notes.get("buyer_gstin") or onb.get("gstin")
+    buyer_state_code = (
+        notes.get("buyer_state_code")
+        or (buyer_gstin[:2] if buyer_gstin else (onb.get("state_code") or onb.get("state") or getattr(settings, "TALKAR_COMPANY_STATE_CODE", "20")))
+    )
+    if "is_sez" in notes:
+        is_sez = str(notes["is_sez"]).lower() == "true"
+    else:
+        is_sez = bool(onb.get("is_sez", False))
+    return buyer_gstin, str(buyer_state_code), is_sez
+
+
+def _extract_credits_and_tax(notes: dict, gross_paise: int, buyer_state_code: str, is_sez: bool) -> tuple[int, int]:
+    """Read frozen base_credits_paise/tax_paise from order notes or compute tax-inclusive fallback."""
+    if notes.get("base_credits_paise"):
+        base_credits_paise = int(notes["base_credits_paise"])
+        tax_paise = int(notes.get("tax_paise", gross_paise - base_credits_paise))
+        return base_credits_paise, tax_paise
+    from services.invoice_service import compute_tax_inclusive_breakdown
+    calc = compute_tax_inclusive_breakdown(gross_paise, buyer_state_code, is_sez)
+    return calc["base_credits_paise"], calc["tax_paise"]
 
 logger = logging.getLogger(__name__)
 
@@ -128,32 +157,21 @@ async def create_topup_order(
     tier_cfg = resolve_tier_config(sub)
     activation_min_paise = tier_cfg.get("activation_deposit_paise", 600000)
     
+    if not math.isfinite(data.amount_rupees) or data.amount_rupees <= 0:
+        raise HTTPException(400, "Top-up amount must be a positive finite number.")
+
+    gross_payable_paise = int(
+        (Decimal(str(data.amount_rupees)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+
     # Activation minimum only applies when the account is NOT yet active.
     # Active/suspended customers can top up any amount >= ₹500 (small practical floor).
     REGULAR_TOPUP_MIN_PAISE = 50000  # ₹500 minimum for regular top-ups
-    if customer.status in ("pending_deposit",):
-        is_sub_with_active_master = False
-        if master_cust and master_cust.status == "active":
-            is_sub_with_active_master = True
+    if gross_payable_paise < REGULAR_TOPUP_MIN_PAISE:
+        raise HTTPException(400, f"Minimum top-up amount is ₹{REGULAR_TOPUP_MIN_PAISE // 100}.")
 
-        if is_sub_with_active_master:
-            if int(round(data.amount_rupees * 100)) < REGULAR_TOPUP_MIN_PAISE:
-                raise HTTPException(400, f"Minimum top-up amount is ₹{REGULAR_TOPUP_MIN_PAISE // 100}.")
-        else:
-            # Must hit the plan activation threshold in total — enforce the full minimum
-            plan_min_rupees = activation_min_paise // 100
-            if data.amount_rupees < plan_min_rupees:
-                raise HTTPException(400, f"A minimum of ₹{plan_min_rupees} is required to activate your plan.")
-    else:
-        # Regular top-up — just enforce a small practical floor
-        if int(round(data.amount_rupees * 100)) < REGULAR_TOPUP_MIN_PAISE:
-            raise HTTPException(400, f"Minimum top-up amount is ₹{REGULAR_TOPUP_MIN_PAISE // 100}.")
-        
-    base_credits_paise = int(round(data.amount_rupees * 100))
-
-    from services.invoice_service import validate_gstin_format, compute_tax_breakdown
+    from services.invoice_service import validate_gstin_format, compute_tax_inclusive_breakdown
     from sqlalchemy.orm.attributes import flag_modified
-    from config import settings
 
     gstin_clean = data.buyer_gstin.strip().upper() if data.buyer_gstin else None
     if gstin_clean:
@@ -165,14 +183,24 @@ async def create_topup_order(
         flag_modified(customer, "onboarding_form")
         await db.commit()
 
-    onb = customer.onboarding_form or {}
+    billing_entity = master_cust or customer
+    onb = billing_entity.onboarding_form or {}
     buyer_gstin = gstin_clean or onb.get("gstin")
     buyer_state = buyer_gstin[:2] if buyer_gstin else (onb.get("state_code") or onb.get("state") or getattr(settings, "TALKAR_COMPANY_STATE_CODE", "20"))
     is_sez = bool(onb.get("is_sez", False))
 
-    tax_calc = compute_tax_breakdown(base_credits_paise, buyer_state, is_sez)
-    gross_payable_paise = tax_calc["gross_payable_paise"]
+    tax_calc = compute_tax_inclusive_breakdown(gross_payable_paise, buyer_state, is_sez)
+    base_credits_paise = tax_calc["base_credits_paise"]
     tax_paise = tax_calc["tax_paise"]
+
+    if customer.status in ("pending_deposit",):
+        is_sub_with_active_master = bool(master_cust and master_cust.status == "active")
+        if not is_sub_with_active_master and base_credits_paise < activation_min_paise:
+            min_gross_rupees = math.ceil((activation_min_paise / 100.0) if is_sez else ((activation_min_paise * 1.18) / 100.0))
+            raise HTTPException(
+                400,
+                f"A minimum payment of ₹{min_gross_rupees} is required so at least ₹{activation_min_paise // 100} is credited after 18% GST to activate your plan.",
+            )
 
     order = await razorpay_client.create_topup_order(
         amount_paise=gross_payable_paise,
@@ -186,6 +214,7 @@ async def create_topup_order(
             "buyer_gstin": buyer_gstin or "",
             "buyer_state_code": str(buyer_state),
             "is_sez": "true" if is_sez else "false",
+            "tax_mode": "inclusive",
             "type": "wallet_topup",
         }
     )
@@ -196,6 +225,7 @@ async def create_topup_order(
         "base_credits_paise": base_credits_paise,
         "tax_paise": tax_paise,
         "gross_payable_paise": gross_payable_paise,
+        "tax_mode": "inclusive",
         "currency": "INR",
         "breakdown": tax_calc["breakdown"]
     }
@@ -499,22 +529,13 @@ async def confirm_topup(data: ConfirmTopupRequest, db: AsyncSession = Depends(ge
         except Exception:
             pass
 
-    onb = customer.onboarding_form or {}
-    buyer_gstin = notes.get("buyer_gstin") or onb.get("gstin")
-    buyer_state_code = notes.get("buyer_state_code") or (buyer_gstin[:2] if buyer_gstin else (onb.get("state_code") or onb.get("state")))
-    is_sez = notes.get("is_sez") == "true" or bool(onb.get("is_sez", False))
+    master_cust_confirm = None
+    if isinstance(getattr(customer, "billing_org_id", None), int):
+        mc_res = await db.execute(select(Customer).where(Customer.id == customer.billing_org_id))
+        master_cust_confirm = mc_res.scalar_one_or_none()
 
-    if notes.get("base_credits_paise"):
-        base_credits_paise = int(notes["base_credits_paise"])
-        tax_paise = int(notes.get("tax_paise", verified_gross_paise - base_credits_paise))
-    else:
-        # Fail-safe mathematical inverse (Edge Case 13)
-        if is_sez:
-            base_credits_paise = verified_gross_paise
-            tax_paise = 0
-        else:
-            base_credits_paise = int(round(verified_gross_paise / 1.18))
-            tax_paise = verified_gross_paise - base_credits_paise
+    buyer_gstin, buyer_state_code, is_sez = _resolve_tax_profile(notes, customer, master_cust_confirm)
+    base_credits_paise, tax_paise = _extract_credits_and_tax(notes, verified_gross_paise, buyer_state_code, is_sez)
 
     # 5. Credit wallet with BASE CREDITS ONLY
     is_already_processed = False
@@ -909,21 +930,12 @@ async def razorpay_webhook(request: Request, db: AsyncSession = Depends(get_db))
 
                 cust_res = await db.execute(select(Customer).where(Customer.id == customer_id))
                 topup_customer = cust_res.scalar_one_or_none()
-                onb = topup_customer.onboarding_form or {} if topup_customer else {}
-                buyer_gstin = notes.get("buyer_gstin") or onb.get("gstin")
-                buyer_state_code = notes.get("buyer_state_code") or (buyer_gstin[:2] if buyer_gstin else (onb.get("state_code") or onb.get("state")))
-                is_sez = notes.get("is_sez") == "true" or bool(onb.get("is_sez", False))
-
-                if notes.get("base_credits_paise"):
-                    base_credits_paise = int(notes["base_credits_paise"])
-                    tax_paise = int(notes.get("tax_paise", amount_paise - base_credits_paise))
-                else:
-                    if is_sez:
-                        base_credits_paise = amount_paise
-                        tax_paise = 0
-                    else:
-                        base_credits_paise = int(round(amount_paise / 1.18))
-                        tax_paise = amount_paise - base_credits_paise
+                webhook_master_cust = None
+                if topup_customer and isinstance(getattr(topup_customer, "billing_org_id", None), int):
+                    wmc_res = await db.execute(select(Customer).where(Customer.id == topup_customer.billing_org_id))
+                    webhook_master_cust = wmc_res.scalar_one_or_none()
+                buyer_gstin, buyer_state_code, is_sez = _resolve_tax_profile(notes, topup_customer, webhook_master_cust)
+                base_credits_paise, tax_paise = _extract_credits_and_tax(notes, amount_paise, buyer_state_code, is_sez)
 
                 try:
                     await billing_service.credit_wallet(

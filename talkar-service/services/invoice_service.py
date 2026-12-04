@@ -1,5 +1,6 @@
 import re
 import datetime
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional, Dict, Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -58,36 +59,28 @@ async def generate_fiscal_invoice_number(db: "AsyncSession", invoice_type: str =
         seq_val = int(uuid.uuid4().int % 90000) + 1
     return f"{prefix}/{fy_str}/{seq_val:05d}"
 
-def compute_tax_breakdown(
+def _build_tax_response(
     base_credits_paise: int,
+    tax_paise: int,
+    gross_payable_paise: int,
     buyer_state_code: Optional[str] = None,
     is_sez: bool = False,
 ) -> Dict[str, Any]:
-    """
-    Computes 18% tax-exclusive GST breakdown in integer paise.
-    gross_payable_paise = base_credits_paise + tax_paise
-    """
+    """Assemble CGST/SGST/IGST/SEZ split and standard breakdown payload."""
     try:
         from config import settings
         supplier_state = getattr(settings, "TALKAR_COMPANY_STATE_CODE", "20")
     except Exception:
         supplier_state = "20"
-    
+
     if is_sez:
-        tax_paise = 0
         cgst_paise = 0
         sgst_paise = 0
         igst_paise = 0
-        gross_payable_paise = base_credits_paise
         tax_type = "ZERO_RATED_SEZ"
     else:
-        tax_paise = int(round(base_credits_paise * 0.18))
-        gross_payable_paise = base_credits_paise + tax_paise
-        
-        # Determine intra-state (Jharkhand) vs inter-state
         resolved_state = str(buyer_state_code).strip() if buyer_state_code else ""
         is_intra = (resolved_state == supplier_state)
-        
         if is_intra:
             cgst_paise = tax_paise // 2
             sgst_paise = tax_paise - cgst_paise
@@ -98,7 +91,7 @@ def compute_tax_breakdown(
             sgst_paise = 0
             igst_paise = tax_paise
             tax_type = "IGST"
-            
+
     return {
         "base_credits_paise": base_credits_paise,
         "tax_paise": tax_paise,
@@ -113,5 +106,43 @@ def compute_tax_breakdown(
             "gst_rupees": tax_paise / 100.0,
             "total_payable_rupees": gross_payable_paise / 100.0,
             "tax_type": tax_type,
-        }
+        },
     }
+
+
+def compute_tax_breakdown(
+    base_credits_paise: int,
+    buyer_state_code: Optional[str] = None,
+    is_sez: bool = False,
+) -> Dict[str, Any]:
+    """
+    Computes 18% tax-exclusive GST breakdown in integer paise.
+    gross_payable_paise = base_credits_paise + tax_paise
+    """
+    if is_sez:
+        tax_paise = 0
+        gross_payable_paise = base_credits_paise
+    else:
+        tax_paise = int(round(base_credits_paise * 0.18))
+        gross_payable_paise = base_credits_paise + tax_paise
+    return _build_tax_response(base_credits_paise, tax_paise, gross_payable_paise, buyer_state_code, is_sez)
+
+
+def compute_tax_inclusive_breakdown(
+    gross_payable_paise: int,
+    buyer_state_code: Optional[str] = None,
+    is_sez: bool = False,
+) -> Dict[str, Any]:
+    """
+    Computes 18% tax-inclusive GST breakdown in integer paise using Decimal ROUND_HALF_UP.
+    base_credits_paise = round(gross_payable_paise / 1.18), tax_paise = gross_payable_paise - base_credits_paise.
+    """
+    if is_sez:
+        base_credits_paise = gross_payable_paise
+        tax_paise = 0
+    else:
+        base_credits_paise = int(
+            (Decimal(gross_payable_paise) / Decimal("1.18")).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        )
+        tax_paise = gross_payable_paise - base_credits_paise
+    return _build_tax_response(base_credits_paise, tax_paise, gross_payable_paise, buyer_state_code, is_sez)
