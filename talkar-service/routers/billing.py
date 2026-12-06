@@ -1301,6 +1301,7 @@ async def razorpay_webhook(request: Request, db: AsyncSession = Depends(get_db))
 
     return {"status": "ok"}
 
+
 @router.post("/check-quota")
 async def check_quota(
     data: DograhQuotaRequest,
@@ -2494,5 +2495,78 @@ async def update_auto_recharge(
         await clear_auto_recharge_failures(master_id)
     
     return {"status": "ok"}
+
+
+class UsageByRunsRequest(BaseModel):
+    dograh_org_id: int
+    run_ids: List[int] = []
+
+
+@router.post("/usage/by-runs")
+async def get_usage_by_runs(
+    data: UsageByRunsRequest,
+    db: AsyncSession = Depends(get_db),
+    x_talkar_email: Optional[str] = Header(None, alias="X-Talkar-Email"),
+    authorization: Optional[str] = Header(None),
+):
+    result = await db.execute(select(Customer).where(Customer.dograh_org_id == data.dograh_org_id))
+    customer = result.scalar_one_or_none()
+    if not customer:
+        raise HTTPException(404, "Customer not found")
+
+    auth_str = authorization if isinstance(authorization, str) else None
+    email_str = x_talkar_email if isinstance(x_talkar_email, str) else None
+    if not isinstance(authorization, HeaderParam):
+        await verify_customer_access(
+            customer=customer,
+            db=db,
+            x_talkar_email=email_str,
+            authorization=auth_str,
+        )
+
+    unique_ids = list({int(rid) for rid in data.run_ids if rid is not None})
+    if not unique_ids:
+        return {
+            "total_spend_paise": 0,
+            "charged_runs_count": 0,
+            "avg_cost_paise_per_run": 0,
+            "per_run_paise": {},
+        }
+
+    master_id = customer.billing_org_id or customer.id
+    per_run: dict[str, int] = {}
+    chunk_size = 1000
+    for i in range(0, len(unique_ids), chunk_size):
+        chunk = unique_ids[i : i + chunk_size]
+        rows_res = await db.execute(
+            select(
+                WalletTransaction.dograh_run_id,
+                func.sum(func.abs(WalletTransaction.amount_paise)).label("spend"),
+            )
+            .where(
+                WalletTransaction.dograh_run_id.in_(chunk),
+                (WalletTransaction.customer_id == master_id)
+                | (WalletTransaction.sub_org_id == customer.id)
+                | (WalletTransaction.dograh_org_id == data.dograh_org_id),
+                WalletTransaction.type.in_(["call_deduction", "deduction", "manual_deduct"]),
+            )
+            .group_by(WalletTransaction.dograh_run_id)
+        )
+        for run_id_val, spend_val in rows_res.all():
+            if run_id_val is not None:
+                key = str(run_id_val)
+                per_run[key] = per_run.get(key, 0) + int(spend_val or 0)
+
+    total_spend = sum(per_run.values())
+    charged_count = len(per_run)
+    avg_cost = int(round(total_spend / charged_count)) if charged_count > 0 else 0
+
+    return {
+        "total_spend_paise": total_spend,
+        "charged_runs_count": charged_count,
+        "avg_cost_paise_per_run": avg_cost,
+        "per_run_paise": per_run,
+    }
+
 
 
