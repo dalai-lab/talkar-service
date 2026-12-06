@@ -1686,7 +1686,17 @@ async def select_tier(
         master_sub = master_sub_res.scalar_one_or_none()
         master_tier = master_sub.plan if master_sub else "starter"
 
-        TIER_RANK = {"starter": 1, "growth": 1, "pro": 2, "elite": 3, "custom": 10}
+        TIER_RANK = {
+            "starter": 1,
+            "growth": 1,
+            "shuru": 1,
+            "pro": 2,
+            "tez": 2,
+            "safar": 2,
+            "elite": 3,
+            "vishwa": 3,
+            "custom": 10,
+        }
         req_rank = TIER_RANK.get(data.tier, 1)
         master_rank = TIER_RANK.get(master_tier, 1)
 

@@ -11,7 +11,7 @@ from db.models import (
 from services import razorpay_client, notification_service, dograh_client
 from services.admin_auth import get_current_admin, create_admin_access_token
 from pydantic import BaseModel
-from typing import Optional, List, Any, Tuple, Dict
+from typing import Optional, List, Any, Tuple, Dict, Literal
 from datetime import datetime, timezone, date
 from config import CALL_BLOCK_THRESHOLD_PAISE
 
@@ -81,6 +81,7 @@ class SetCustomPricingRequest(BaseModel):
     stt_provider: str = "deepgram"
     free_phone_numbers: int = 1
     custom_plan_label: str = "Custom"
+    talkar_stack: Optional[Literal["swadeshi", "swadeshi_pro", "passport", "passport_pro"]] = None
     trigger_reprovisioning: bool = True
 
 
@@ -315,22 +316,35 @@ async def set_custom_pricing(customer_id: int, data: SetCustomPricingRequest, db
     if not sub:
         raise HTTPException(400, "Customer has no subscription record yet. Ensure provisioning has run first.")
     
+    effective_llm_model = data.llm_model
+    effective_tts_provider = data.tts_provider
+    effective_stt_provider = data.stt_provider
+    if data.talkar_stack in ("swadeshi", "swadeshi_pro"):
+        effective_llm_model = "sarvam-105b-conversations"
+        effective_tts_provider = "smallest_ai"
+        effective_stt_provider = "sarvam"
+    elif data.talkar_stack in ("passport", "passport_pro"):
+        effective_llm_model = "sarvam-105b-conversations"
+        effective_tts_provider = "deepgram"
+        effective_stt_provider = "deepgram"
+
     from config import get_minimum_rate_floor_paise
-    floor = get_minimum_rate_floor_paise(data.tts_provider)
+    floor = get_minimum_rate_floor_paise(effective_tts_provider)
     if data.per_minute_rate_paise < floor:
         raise HTTPException(
             status_code=400,
-            detail=f"Rate of {data.per_minute_rate_paise} paise/min is below provider floor of {floor} paise/min (₹{floor/100:.2f}/min) for {data.tts_provider}."
+            detail=f"Rate of {data.per_minute_rate_paise} paise/min is below provider floor of {floor} paise/min (₹{floor/100:.2f}/min) for {effective_tts_provider}."
         )
 
     custom_config_data = {
         "concurrent_call_limit": data.concurrent_call_limit,
         "max_call_duration_seconds": data.max_call_duration_seconds,
         "activation_deposit_paise": data.activation_deposit_paise,
-        "llm_model": data.llm_model,
-        "tts_provider": data.tts_provider,
-        "stt_provider": data.stt_provider,
+        "llm_model": effective_llm_model,
+        "tts_provider": effective_tts_provider,
+        "stt_provider": effective_stt_provider,
         "free_phone_numbers": data.free_phone_numbers,
+        "talkar_stack": data.talkar_stack,
     }
     
     from sqlalchemy.orm.attributes import flag_modified

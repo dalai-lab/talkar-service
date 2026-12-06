@@ -93,6 +93,52 @@ CALL_BLOCK_THRESHOLD_PAISE = 50000  # ₹500
 DEFAULT_PHONE_NUMBER_MONTHLY_COST_PAISE = 50000  # ₹500/month per additional phone number lease (Issue 31)
 
 TIER_CONFIG = {
+    "shuru": {
+        "per_minute_rate_paise": 500,    # ₹5/min
+        "concurrent_call_limit": 3,
+        "max_call_duration_seconds": 900,
+        "llm_model": "sarvam-105b-conversations",
+        "tts_provider": "smallest_ai",
+        "stt_provider": "sarvam",
+        "talkar_stack": "swadeshi",
+        "default_voice_id": "mishka",
+        "free_phone_numbers": 1,
+        "activation_deposit_paise": 500000,  # ₹5,000 min to activate
+    },
+    "tez": {
+        "per_minute_rate_paise": 700,    # ₹7/min
+        "concurrent_call_limit": 10,
+        "max_call_duration_seconds": 1800,
+        "llm_model": "sarvam-105b-conversations",
+        "tts_provider": "smallest_ai",
+        "stt_provider": "sarvam",
+        "talkar_stack": "swadeshi_pro",
+        "default_voice_id": "mishka",
+        "free_phone_numbers": 1,
+        "activation_deposit_paise": 700000,  # ₹7,000 min to activate
+    },
+    "safar": {
+        "per_minute_rate_paise": 900,    # ₹9/min
+        "concurrent_call_limit": 5,
+        "max_call_duration_seconds": 900,
+        "llm_model": "sarvam-105b-conversations",
+        "tts_provider": "deepgram",
+        "stt_provider": "deepgram",
+        "talkar_stack": "passport",
+        "free_phone_numbers": 1,
+        "activation_deposit_paise": 800000,  # ₹8,000 min to activate
+    },
+    "vishwa": {
+        "per_minute_rate_paise": 1200,   # ₹12/min
+        "concurrent_call_limit": 15,
+        "max_call_duration_seconds": 1800,
+        "llm_model": "sarvam-105b-conversations",
+        "tts_provider": "deepgram",
+        "stt_provider": "deepgram",
+        "talkar_stack": "passport_pro",
+        "free_phone_numbers": 2,
+        "activation_deposit_paise": 1000000,  # ₹10,000 min to activate
+    },
     "starter": {
         "per_minute_rate_paise": 600,    # ₹6/min
         "concurrent_call_limit": 2,
@@ -102,6 +148,7 @@ TIER_CONFIG = {
         "stt_provider": "deepgram",
         "free_phone_numbers": 1,
         "activation_deposit_paise": 600000,  # ₹6,000 min to activate
+        "legacy": True,
     },
     "growth": {
         "per_minute_rate_paise": 600,    # ₹6/min — same as starter
@@ -113,6 +160,7 @@ TIER_CONFIG = {
         "default_voice_id": "mishka",    # Default Smallest AI voice
         "free_phone_numbers": 1,
         "activation_deposit_paise": 600000,  # ₹6,000 min to activate
+        "legacy": True,
     },
     "pro": {
         "per_minute_rate_paise": 1800,   # ₹18/min (covers ElevenLabs TTS COGS ~₹7.75/min + Plivo + STT + LLM with healthy margin)
@@ -123,6 +171,7 @@ TIER_CONFIG = {
         "stt_provider": "deepgram",
         "free_phone_numbers": 2,
         "activation_deposit_paise": 800000,  # ₹8,000 min to activate
+        "legacy": True,
     },
     "elite": {
         "per_minute_rate_paise": 1200,   # ₹12/min

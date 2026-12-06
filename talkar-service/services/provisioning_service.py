@@ -9,6 +9,110 @@ logger = logging.getLogger(__name__)
 
 import datetime
 
+
+def build_talkar_stack_model_config(
+    stack: str,
+    existing_cfg: dict | None = None,
+    default_voice_id: str | None = None,
+) -> dict:
+    """Build golden-rule MODEL_CONFIGURATION_V2 for a branded Talkar stack."""
+    if stack not in ("swadeshi", "swadeshi_pro", "passport", "passport_pro"):
+        raise ValueError(f"Unsupported talkar_stack: {stack}")
+
+    sarvam_key = settings.TALKAR_SARVAM_KEY or ""
+    openai_key = getattr(settings, "TALKAR_OPENAI_KEY", "") or ""
+    if not sarvam_key:
+        raise ValueError("Missing TALKAR_SARVAM_KEY for Talkar stack provisioning")
+    if not openai_key:
+        raise ValueError("Missing TALKAR_OPENAI_KEY for extraction_llm provisioning")
+
+    existing_pipeline = (
+        ((existing_cfg or {}).get("byok") or {}).get("pipeline") or {}
+        if isinstance(existing_cfg, dict) and existing_cfg.get("mode") == "byok"
+        else {}
+    )
+    existing_tts = existing_pipeline.get("tts") or {}
+
+    llm_cfg = {
+        "provider": "sarvam",
+        "model": "sarvam-105b-conversations",
+        "temperature": 0.3,
+        "api_key": sarvam_key,
+    }
+    extraction_cfg = {
+        "provider": "openai",
+        "model": "gpt-4.1-mini",
+        "temperature": 0.5,
+        "api_key": openai_key,
+    }
+
+    if stack in ("swadeshi", "swadeshi_pro"):
+        smallest_key = settings.TALKAR_SMALLEST_AI_KEY or ""
+        if not smallest_key:
+            raise ValueError("Missing TALKAR_SMALLEST_AI_KEY for Swadeshi stack provisioning")
+        preserved_voice = (
+            existing_tts.get("voice")
+            if existing_tts.get("provider") == "smallest" and existing_tts.get("voice")
+            else (default_voice_id or "mishka")
+        )
+        tts_cfg = {
+            "provider": "smallest",
+            "model": "lightning_v3.1_pro",
+            "speed": 1.0,
+            "word_timestamps": True,
+            "voice": preserved_voice,
+            "api_key": smallest_key,
+        }
+        stt_cfg = {
+            "provider": "sarvam",
+            "model": "saaras:v4-legacy",
+            "start_speech_volume_threshold": -42.0,
+            "positive_speech_threshold": 0.65,
+            "min_speech_frames": 2,
+            "high_vad_sensitivity": False,
+            "mode": "transcribe",
+            "language": "unknown",
+            "api_key": sarvam_key,
+        }
+    else:
+        deepgram_key = settings.TALKAR_DEEPGRAM_KEY or ""
+        if not deepgram_key:
+            raise ValueError("Missing TALKAR_DEEPGRAM_KEY for Passport stack provisioning")
+        tts_cfg = {
+            "provider": "deepgram",
+            "model": "aura-2-thalia-en",
+            "api_key": deepgram_key,
+        }
+        if existing_tts.get("provider") == "deepgram" and existing_tts.get("voice"):
+            tts_cfg["voice"] = existing_tts["voice"]
+        else:
+            tts_cfg["voice"] = "aura-2-thalia-en"
+        stt_cfg = {
+            "provider": "deepgram",
+            "model": "nova-3-general",
+            "language": "multi",
+            "api_key": deepgram_key,
+        }
+
+    stack_tier = "pro" if stack.endswith("_pro") else "standard"
+    pipeline = {
+        **existing_pipeline,
+        "llm": llm_cfg,
+        "tts": tts_cfg,
+        "stt": stt_cfg,
+        "extraction_llm": extraction_cfg,
+    }
+    return {
+        "version": 2,
+        "mode": "byok",
+        "stack_tier": stack_tier,
+        "byok": {
+            "mode": "pipeline",
+            "pipeline": pipeline,
+        },
+    }
+
+
 async def run_provisioning(customer_id: int, plan: str = None, db: AsyncSession = None) -> None:
     """Orchestrates the entire Talkar -> Dograh engine setup phase synchronously.
     
@@ -70,65 +174,80 @@ async def run_provisioning(customer_id: int, plan: str = None, db: AsyncSession 
 
         # Step 1: Overwrite Dograh's auto-injected MPS config with Talkar keys
         # Uses the OrganizationAIModelConfigurationV2 schema that Dograh expects.
-        tts_provider = tier_cfg["tts_provider"]
-        
-        # Build TTS/STT config based on provider
-        if tts_provider == "elevenlabs":
-            tts_config = {
-                "provider": "elevenlabs",
-                "api_key": settings.TALKAR_ELEVENLABS_KEY or "",
-                "model": "eleven_flash_v2_5",
-                "voice": "21m00Tcm4TlvDq8ikWAM",  # Rachel voice (default)
-            }
-            stt_config = {
-                "provider": "deepgram",
-                "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                "model": "nova-3-general",
-                "language": "multi",
-            }
-        elif tts_provider == "smallest_ai":
-            tts_config = {
-                "provider": "smallest",
-                "api_key": settings.TALKAR_SMALLEST_AI_KEY or "",
-                "model": "lightning_v3.1_pro",
-                "voice": tier_cfg.get("default_voice_id", "mishka"),
-            }
-            stt_config = {
-                "provider": "deepgram",
-                "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                "model": "flux-general-multi",
-                "language": "multi",
-            }
-        else:  # deepgram
-            tts_config = {
-                "provider": "deepgram",
-                "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                "model": "aura-2-thalia-en",
-                "voice": "aura-2-thalia-en",
-            }
-            stt_config = {
-                "provider": "deepgram",
-                "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                "model": "flux-general-multi",
-                "language": "multi",
-            }
+        talkar_stack = tier_cfg.get("talkar_stack")
+        if talkar_stack:
+            existing_cfg = None
+            try:
+                existing_cfg = await dograh_client.get_org_config(
+                    customer.dograh_org_id, "MODEL_CONFIGURATION_V2"
+                )
+            except Exception:
+                existing_cfg = None
+            model_config = build_talkar_stack_model_config(
+                talkar_stack,
+                existing_cfg=existing_cfg if isinstance(existing_cfg, dict) else None,
+                default_voice_id=tier_cfg.get("default_voice_id"),
+            )
+        else:
+            tts_provider = tier_cfg["tts_provider"]
 
-        model_config = {
-            "version": 2,
-            "mode": "byok",
-            "byok": {
-                "mode": "pipeline",
-                "pipeline": {
-                    "llm": {
-                        "provider": "openai",
-                        "api_key": settings.TALKAR_OPENAI_KEY or "",
-                        "model": tier_cfg["llm_model"],
+            # Build TTS/STT config based on provider
+            if tts_provider == "elevenlabs":
+                tts_config = {
+                    "provider": "elevenlabs",
+                    "api_key": settings.TALKAR_ELEVENLABS_KEY or "",
+                    "model": "eleven_flash_v2_5",
+                    "voice": "21m00Tcm4TlvDq8ikWAM",  # Rachel voice (default)
+                }
+                stt_config = {
+                    "provider": "deepgram",
+                    "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
+                    "model": "nova-3-general",
+                    "language": "multi",
+                }
+            elif tts_provider == "smallest_ai":
+                tts_config = {
+                    "provider": "smallest",
+                    "api_key": settings.TALKAR_SMALLEST_AI_KEY or "",
+                    "model": "lightning_v3.1_pro",
+                    "voice": tier_cfg.get("default_voice_id", "mishka"),
+                }
+                stt_config = {
+                    "provider": "deepgram",
+                    "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
+                    "model": "flux-general-multi",
+                    "language": "multi",
+                }
+            else:  # deepgram
+                tts_config = {
+                    "provider": "deepgram",
+                    "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
+                    "model": "aura-2-thalia-en",
+                    "voice": "aura-2-thalia-en",
+                }
+                stt_config = {
+                    "provider": "deepgram",
+                    "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
+                    "model": "flux-general-multi",
+                    "language": "multi",
+                }
+
+            model_config = {
+                "version": 2,
+                "mode": "byok",
+                "byok": {
+                    "mode": "pipeline",
+                    "pipeline": {
+                        "llm": {
+                            "provider": "openai",
+                            "api_key": settings.TALKAR_OPENAI_KEY or "",
+                            "model": tier_cfg["llm_model"],
+                        },
+                        "tts": tts_config,
+                        "stt": stt_config,
                     },
-                    "tts": tts_config,
-                    "stt": stt_config,
                 },
-            },
-        }
+            }
         await dograh_client.upsert_org_config(customer.dograh_org_id, "MODEL_CONFIGURATION_V2", model_config)
 
         # Step 2: Write TALKAR_ORG_TYPE = "customer" (controls sidebar filtering)
