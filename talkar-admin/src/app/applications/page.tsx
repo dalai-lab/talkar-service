@@ -83,7 +83,7 @@ export default function ApplicationsPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [integrationFee, setIntegrationFee] = useState("0");
   const [integrationDescription, setIntegrationDescription] = useState("");
-  const [approvedTier, setApprovedTier] = useState("starter");
+  const [approvedTier, setApprovedTier] = useState("shuru");
 
   useEffect(() => {
     fetchApplications();
@@ -296,9 +296,13 @@ export default function ApplicationsPage() {
               <Select value={approvedTier} onValueChange={(v) => v && setApprovedTier(v)}>
                 <SelectTrigger className="h-9 text-xs bg-white border-slate-200"><SelectValue placeholder="Select tier" /></SelectTrigger>
                 <SelectContent className="bg-white border-slate-200">
-                  <SelectItem value="starter">Starter</SelectItem>
-                  <SelectItem value="pro">Pro</SelectItem>
-                  <SelectItem value="elite">Elite</SelectItem>
+                  <SelectItem value="shuru">Shuru (₹5/min · Swadeshi)</SelectItem>
+                  <SelectItem value="tez">Tez (₹7/min · Swadeshi Pro)</SelectItem>
+                  <SelectItem value="safar">Safar (₹9/min · Passport)</SelectItem>
+                  <SelectItem value="vishwa">Vishwa (₹12/min · Passport Pro)</SelectItem>
+                  <SelectItem value="starter">Starter (Legacy)</SelectItem>
+                  <SelectItem value="pro">Pro (Legacy)</SelectItem>
+                  <SelectItem value="elite">Elite (Legacy)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
