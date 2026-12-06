@@ -10,21 +10,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
-import {
-  ArrowLeft,
-  ExternalLink,
-  FileText,
-  Download,
-  UserCheck,
-  CreditCard,
-  MinusCircle,
-  Sliders,
-  Settings2,
-  AlertTriangle,
-  RefreshCw,
-  Ban,
-  PhoneCall,
-  Bot,
+import { 
+  ArrowLeft, 
+  ExternalLink, 
+  FileText, 
+  Download, 
+  UserCheck, 
+  CreditCard, 
+  MinusCircle, 
+  Sliders, 
+  Settings2, 
+  AlertTriangle, 
+  RefreshCw, 
+  Ban, 
+  PhoneCall, 
+  Bot, 
   ShieldAlert,
   Link2,
   Plus,
@@ -41,7 +41,7 @@ const DocumentViewer = ({ title, dataUrl }: { title: string, dataUrl: string }) 
   if (!dataUrl) return null;
   const isPdf = dataUrl.startsWith("data:application/pdf") || dataUrl.toLowerCase().includes(".pdf");
   const isImage = dataUrl.startsWith("data:image/") || /\.(png|jpe?g|webp|gif)/i.test(dataUrl.split("?")[0]);
-
+  
   const getExtension = () => {
     if (isPdf) return "pdf";
     if (isImage) {
@@ -77,9 +77,9 @@ const DocumentViewer = ({ title, dataUrl }: { title: string, dataUrl: string }) 
         </DialogContent>
       </Dialog>
       <span className="text-slate-300">•</span>
-      <a
-        href={dataUrl}
-        download={`${title.replace(/\s+/g, '_').toLowerCase()}.${getExtension()}`}
+      <a 
+        href={dataUrl} 
+        download={`${title.replace(/\s+/g, '_').toLowerCase()}.${getExtension()}`} 
         className="text-xs text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 font-medium"
       >
         <Download className="w-3 h-3" /> Download
@@ -92,7 +92,7 @@ export default function CustomerDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
-
+  
   const [customer, setCustomer] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -698,8 +698,8 @@ export default function CustomerDetailPage() {
     <div className="space-y-6">
       {/* Header & Back Navigation */}
       <div>
-        <Button
-          variant="ghost"
+        <Button 
+          variant="ghost" 
           className="p-0 h-auto mb-3 text-xs text-slate-500 hover:text-slate-900 cursor-pointer inline-flex items-center gap-1.5"
           onClick={() => router.push('/customers')}
         >
@@ -744,9 +744,9 @@ export default function CustomerDetailPage() {
                 <p className="text-[11px] text-slate-500 leading-tight">Log in as customer or dispatch test notification alerts.</p>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  size="sm"
-                  onClick={handleImpersonate}
+                <Button 
+                  size="sm" 
+                  onClick={handleImpersonate} 
                   disabled={isImpersonating}
                   className="h-8 text-xs bg-[#fe6905] hover:bg-[#e55e04] text-white font-medium cursor-pointer flex-1 min-w-[120px]"
                 >
@@ -771,26 +771,26 @@ export default function CustomerDetailPage() {
                 <p className="text-[11px] text-slate-500 leading-tight">Manually credit funds or deduct balance for services.</p>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsCreditOpen(true)}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setIsCreditOpen(true)} 
                   className="h-8 text-xs border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 text-emerald-700 font-medium cursor-pointer flex-1 min-w-[90px]"
                 >
                   <CreditCard className="w-3.5 h-3.5 mr-1.5 text-emerald-600" /> Credit
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsDeductOpen(true)}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setIsDeductOpen(true)} 
                   className="h-8 text-xs border-amber-200 bg-amber-50/60 hover:bg-amber-100 text-amber-700 font-medium cursor-pointer flex-1 min-w-[90px]"
                 >
                   <MinusCircle className="w-3.5 h-3.5 mr-1.5 text-amber-600" /> Deduct
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsSetBalanceOpen(true)}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setIsSetBalanceOpen(true)} 
                   className="h-8 text-xs border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-blue-700 font-medium cursor-pointer flex-1 min-w-[90px]"
                 >
                   <Sliders className="w-3.5 h-3.5 mr-1.5 text-blue-600" /> Set Bal
@@ -805,18 +805,18 @@ export default function CustomerDetailPage() {
                 <p className="text-[11px] text-slate-500 leading-tight">Change tier assignment or configure custom pricing limits.</p>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsPlanOpen(true)}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setIsPlanOpen(true)} 
                   className="h-8 text-xs border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium cursor-pointer"
                 >
                   <Sliders className="w-3.5 h-3.5 mr-1.5 text-blue-600" /> Tier
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsCustomPlanOpen(true)}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setIsCustomPlanOpen(true)} 
                   className="h-8 text-xs border-purple-200 bg-purple-50/60 hover:bg-purple-100 text-purple-700 font-medium cursor-pointer flex-1"
                 >
                   <Settings2 className="w-3.5 h-3.5 mr-1.5" />
@@ -835,7 +835,7 @@ export default function CustomerDetailPage() {
                         body: JSON.stringify({ tier: customer.onboarding_form?.approved_tier === "custom" ? "starter" : (customer.onboarding_form?.approved_tier || "starter") })
                       });
                       if (res.ok) { alert("Custom plan removed. Reverted to standard tier."); fetchCustomer(); }
-                      else { const e = await res.json().catch(() => ({})); alert(`Failed: ${e.detail}`); }
+                      else { const e = await res.json().catch(()=>({})); alert(`Failed: ${e.detail}`); }
                     }}
                   >
                     Remove Custom Plan
@@ -851,9 +851,9 @@ export default function CustomerDetailPage() {
                 <p className="text-[11px] text-slate-500 leading-tight">Exclude from global metrics or override costs.</p>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
+                <Button 
+                  variant="outline" 
+                  size="sm" 
                   onClick={async () => {
                     if (!confirm(`Mark this account as ${customer.is_test_account ? "real" : "test"}?`)) return;
                     setIsTestAccountLoading(true);
@@ -868,16 +868,16 @@ export default function CustomerDetailPage() {
                   disabled={isTestAccountLoading}
                   className={`h-8 text-xs ${customer.is_test_account ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'} font-medium cursor-pointer flex-1 min-w-[100px]`}
                 >
-                  <Activity className="w-3.5 h-3.5 mr-1.5" />
+                  <Activity className="w-3.5 h-3.5 mr-1.5" /> 
                   {customer.is_test_account ? "Test Account: ON" : "Test Account: OFF"}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
+                <Button 
+                  variant="outline" 
+                  size="sm" 
                   onClick={() => {
                     setOverridesInput(JSON.stringify(customer?.report_settings?.profitability_overrides || {}, null, 2));
                     setIsOverridesOpen(true);
-                  }}
+                  }} 
                   className="h-8 text-xs border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium cursor-pointer flex-1 min-w-[100px]"
                 >
                   <Settings2 className="w-3.5 h-3.5 mr-1.5" /> Overrides
@@ -892,10 +892,10 @@ export default function CustomerDetailPage() {
                 <p className="text-[11px] text-slate-500 leading-tight">Sync Dograh org or manage account active/suspended status.</p>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRetryProvisioning}
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleRetryProvisioning} 
                   className="h-8 text-xs border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium cursor-pointer flex-1 min-w-[100px]"
                 >
                   <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Retry Sync
@@ -912,10 +912,10 @@ export default function CustomerDetailPage() {
                     {isUnsuspending ? "Restoring..." : "Unsuspend"}
                   </Button>
                 ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsSuspendOpen(true)}
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setIsSuspendOpen(true)} 
                     className="h-8 text-xs border-rose-200 text-rose-600 bg-rose-50/50 hover:bg-rose-100 font-medium cursor-pointer flex-1 min-w-[100px]"
                   >
                     <Ban className="w-3.5 h-3.5 mr-1.5" /> Suspend
@@ -979,7 +979,7 @@ export default function CustomerDetailPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
+            <Button 
               size="sm"
               className="h-7 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium"
               onClick={() => {
@@ -1047,10 +1047,10 @@ export default function CustomerDetailPage() {
               <Label className="text-slate-400 text-[11px] font-medium">Website</Label>
               {customer.onboarding_form?.websiteUrl ? (
                 <p className="mt-0.5">
-                  <a
+                  <a 
                     href={customer.onboarding_form.websiteUrl.startsWith("http") ? customer.onboarding_form.websiteUrl : `https://${customer.onboarding_form.websiteUrl}`}
-                    target="_blank"
-                    rel="noreferrer"
+                    target="_blank" 
+                    rel="noreferrer" 
                     className="text-[#fe6905] hover:underline inline-flex items-center gap-1"
                   >
                     {customer.onboarding_form.websiteUrl} <ExternalLink className="w-3 h-3" />
@@ -1154,9 +1154,9 @@ export default function CustomerDetailPage() {
         <Card className="bg-white border border-slate-200/80 rounded-xl shadow-none">
           <CardHeader className="flex flex-row items-center justify-between p-4 py-3 border-b border-slate-100">
             <CardTitle className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Full Form Submission Data (JSON)</CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
+            <Button 
+              variant="ghost" 
+              size="sm" 
               onClick={() => setShowRawJson(!showRawJson)}
               className="text-xs text-slate-500 hover:text-slate-900 h-7"
             >
@@ -1270,8 +1270,9 @@ export default function CustomerDetailPage() {
                   size="sm"
                   onClick={handleSaveCustomerCrmLinks}
                   disabled={customerCrmSaving}
-                  className={`h-8 text-xs font-semibold px-4 cursor-pointer text-white transition-all ${customerCrmSaved ? "bg-emerald-600 hover:bg-emerald-700" : "bg-[#fe6905] hover:bg-[#e55e04]"
-                    }`}
+                  className={`h-8 text-xs font-semibold px-4 cursor-pointer text-white transition-all ${
+                    customerCrmSaved ? "bg-emerald-600 hover:bg-emerald-700" : "bg-[#fe6905] hover:bg-[#e55e04]"
+                  }`}
                 >
                   {customerCrmSaving ? "Saving..." : customerCrmSaved ? "✓ Saved!" : "Save All CRM Links"}
                 </Button>
@@ -1354,7 +1355,7 @@ export default function CustomerDetailPage() {
               </Button>
             </div>
           </div>
-
+          
           <div className="pt-2">
             <h4 className="font-semibold text-xs text-slate-800 mb-2">Current Active Numbers</h4>
             {phoneNumbers.length === 0 ? (
@@ -1507,7 +1508,7 @@ export default function CustomerDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Telephony Cost / Min (₹)</label>
-                    <input
+                    <input 
                       type="number" step="0.01" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.telephony_cost_per_min_inr ?? ""}
@@ -1516,7 +1517,7 @@ export default function CustomerDetailPage() {
                   </div>
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">USD to INR Rate</label>
-                    <input
+                    <input 
                       type="number" step="0.1" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.usd_to_inr ?? ""}
@@ -1531,7 +1532,7 @@ export default function CustomerDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Deepgram STT</label>
-                    <input
+                    <input 
                       type="number" step="0.0001" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.deepgram_stt_cost_per_min_usd ?? ""}
@@ -1540,7 +1541,7 @@ export default function CustomerDetailPage() {
                   </div>
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Smallest AI STT</label>
-                    <input
+                    <input 
                       type="number" step="0.0001" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.smallest_stt_cost_per_min_usd ?? ""}
@@ -1555,7 +1556,7 @@ export default function CustomerDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">ElevenLabs</label>
-                    <input
+                    <input 
                       type="number" step="0.001" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.elevenlabs_tts_cost_per_1k_chars_usd ?? ""}
@@ -1564,7 +1565,7 @@ export default function CustomerDetailPage() {
                   </div>
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Deepgram TTS</label>
-                    <input
+                    <input 
                       type="number" step="0.001" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.deepgram_tts_cost_per_1k_chars_usd ?? ""}
@@ -1573,7 +1574,7 @@ export default function CustomerDetailPage() {
                   </div>
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Smallest AI TTS</label>
-                    <input
+                    <input 
                       type="number" step="0.001" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.smallest_tts_cost_per_1k_chars_usd ?? ""}
@@ -1588,7 +1589,7 @@ export default function CustomerDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Input Tokens</label>
-                    <input
+                    <input 
                       type="number" step="0.01" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.llm_cost_per_1m_input_usd ?? ""}
@@ -1597,7 +1598,7 @@ export default function CustomerDetailPage() {
                   </div>
                   <div>
                     <label className="text-[10px] font-semibold text-slate-700 uppercase">Output Tokens</label>
-                    <input
+                    <input 
                       type="number" step="0.01" placeholder="Platform Default"
                       className="w-full h-8 px-2.5 mt-1.5 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:border-slate-400 transition-colors shadow-sm"
                       value={overrides.llm_cost_per_1m_output_usd ?? ""}
@@ -1611,7 +1612,7 @@ export default function CustomerDetailPage() {
               <Button variant="outline" onClick={() => setIsOverridesOpen(false)} className="h-8 text-xs">
                 Cancel
               </Button>
-              <Button
+              <Button 
                 onClick={async () => {
                   try {
                     const parsed = JSON.parse(overridesInput);
@@ -1631,7 +1632,7 @@ export default function CustomerDetailPage() {
                   } catch (e) {
                     alert("Invalid JSON format.");
                   }
-                }}
+                }} 
                 disabled={overridesLoading}
                 className="h-8 text-xs bg-slate-900 text-white"
               >
@@ -1654,9 +1655,9 @@ export default function CustomerDetailPage() {
           <div className="py-3 space-y-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div className="space-y-1.5">
               <Label className="text-slate-700 font-medium">Custom Plan Label</Label>
-              <Input
-                value={customPricing.custom_plan_label}
-                onChange={e => setCustomPricing({ ...customPricing, custom_plan_label: e.target.value })}
+              <Input 
+                value={customPricing.custom_plan_label} 
+                onChange={e => setCustomPricing({...customPricing, custom_plan_label: e.target.value})} 
                 className="h-8 text-xs bg-white border-slate-200"
               />
             </div>
@@ -1664,31 +1665,31 @@ export default function CustomerDetailPage() {
               <Label className="text-slate-700 font-medium">Call Rate (₹/min)</Label>
               <div className="relative">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">₹</span>
-                <Input
+                <Input 
                   type="number"
                   step="0.01"
                   min="0"
-                  value={customPricing.per_minute_rate_paise}
-                  onChange={e => setCustomPricing({ ...customPricing, per_minute_rate_paise: e.target.value })}
+                  value={customPricing.per_minute_rate_paise} 
+                  onChange={e => setCustomPricing({...customPricing, per_minute_rate_paise: e.target.value})} 
                   className="h-8 text-xs bg-white border-slate-200 pl-6"
                 />
               </div>
             </div>
             <div className="space-y-1.5">
               <Label className="text-slate-700 font-medium">Concurrent Call Limit</Label>
-              <Input
-                type="number"
-                value={customPricing.concurrent_call_limit}
-                onChange={e => setCustomPricing({ ...customPricing, concurrent_call_limit: e.target.value })}
+              <Input 
+                type="number" 
+                value={customPricing.concurrent_call_limit} 
+                onChange={e => setCustomPricing({...customPricing, concurrent_call_limit: e.target.value})} 
                 className="h-8 text-xs bg-white border-slate-200"
               />
             </div>
             <div className="space-y-1.5">
               <Label className="text-slate-700 font-medium">Max Call Duration (seconds)</Label>
-              <Input
-                type="number"
-                value={customPricing.max_call_duration_seconds}
-                onChange={e => setCustomPricing({ ...customPricing, max_call_duration_seconds: e.target.value })}
+              <Input 
+                type="number" 
+                value={customPricing.max_call_duration_seconds} 
+                onChange={e => setCustomPricing({...customPricing, max_call_duration_seconds: e.target.value})} 
                 className="h-8 text-xs bg-white border-slate-200"
               />
             </div>
@@ -1696,22 +1697,22 @@ export default function CustomerDetailPage() {
               <Label className="text-slate-700 font-medium">Activation Deposit (₹)</Label>
               <div className="relative">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">₹</span>
-                <Input
+                <Input 
                   type="number"
                   step="0.01"
                   min="0"
-                  value={customPricing.activation_deposit_paise}
-                  onChange={e => setCustomPricing({ ...customPricing, activation_deposit_paise: e.target.value })}
+                  value={customPricing.activation_deposit_paise} 
+                  onChange={e => setCustomPricing({...customPricing, activation_deposit_paise: e.target.value})} 
                   className="h-8 text-xs bg-white border-slate-200 pl-6"
                 />
               </div>
             </div>
             <div className="space-y-1.5">
               <Label className="text-slate-700 font-medium">Free Phone Numbers Included</Label>
-              <Input
-                type="number"
-                value={customPricing.free_phone_numbers}
-                onChange={e => setCustomPricing({ ...customPricing, free_phone_numbers: e.target.value })}
+              <Input 
+                type="number" 
+                value={customPricing.free_phone_numbers} 
+                onChange={e => setCustomPricing({...customPricing, free_phone_numbers: e.target.value})} 
                 className="h-8 text-xs bg-white border-slate-200"
               />
             </div>
@@ -1740,7 +1741,7 @@ export default function CustomerDetailPage() {
               <>
                 <div className="space-y-1.5">
                   <Label className="text-slate-700 font-medium">LLM Model</Label>
-                  <Select value={customPricing.llm_model || ""} onValueChange={(v) => setCustomPricing({ ...customPricing, llm_model: v || "" })}>
+                  <Select value={customPricing.llm_model || ""} onValueChange={(v) => setCustomPricing({...customPricing, llm_model: v || ""})}>
                     <SelectTrigger className="h-8 text-xs bg-white border-slate-200"><SelectValue /></SelectTrigger>
                     <SelectContent className="bg-white border-slate-200">
                       <SelectItem value="gpt-4o-mini">gpt-4o-mini</SelectItem>
@@ -1750,7 +1751,7 @@ export default function CustomerDetailPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-slate-700 font-medium">TTS Provider</Label>
-                  <Select value={customPricing.tts_provider || ""} onValueChange={(v) => setCustomPricing({ ...customPricing, tts_provider: v || "" })}>
+                  <Select value={customPricing.tts_provider || ""} onValueChange={(v) => setCustomPricing({...customPricing, tts_provider: v || ""})}>
                     <SelectTrigger className="h-8 text-xs bg-white border-slate-200"><SelectValue /></SelectTrigger>
                     <SelectContent className="bg-white border-slate-200">
                       <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
@@ -1761,7 +1762,7 @@ export default function CustomerDetailPage() {
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
                   <Label className="text-slate-700 font-medium">STT Provider</Label>
-                  <Select value={customPricing.stt_provider || ""} onValueChange={(v) => setCustomPricing({ ...customPricing, stt_provider: v || "" })}>
+                  <Select value={customPricing.stt_provider || ""} onValueChange={(v) => setCustomPricing({...customPricing, stt_provider: v || ""})}>
                     <SelectTrigger className="h-8 text-xs bg-white border-slate-200"><SelectValue /></SelectTrigger>
                     <SelectContent className="bg-white border-slate-200">
                       <SelectItem value="deepgram">Deepgram</SelectItem>
@@ -1840,7 +1841,7 @@ export default function CustomerDetailPage() {
           <div className="space-y-3.5 py-2 text-xs">
             <div>
               <Label className="text-xs font-medium text-slate-700">Notification Title</Label>
-              <Input
+              <Input 
                 className="mt-1 text-xs h-8 bg-white border-slate-200"
                 value={testNotifTitle}
                 onChange={(e) => setTestNotifTitle(e.target.value)}
@@ -1849,7 +1850,7 @@ export default function CustomerDetailPage() {
             </div>
             <div>
               <Label className="text-xs font-medium text-slate-700">Message Body</Label>
-              <textarea
+              <textarea 
                 className="mt-1 w-full text-xs p-2 rounded-md border border-slate-200 focus:outline-none focus:ring-1 focus:ring-slate-400 min-h-[75px] bg-white"
                 value={testNotifBody}
                 onChange={(e) => setTestNotifBody(e.target.value)}
@@ -1873,9 +1874,9 @@ export default function CustomerDetailPage() {
               </div>
               <div className="pb-1">
                 <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={testNotifSendEmail}
+                  <input 
+                    type="checkbox" 
+                    checked={testNotifSendEmail} 
                     onChange={(e) => setTestNotifSendEmail(e.target.checked)}
                     className="rounded border-slate-300 text-[#fe6905] focus:ring-[#fe6905]"
                   />
@@ -1888,10 +1889,10 @@ export default function CustomerDetailPage() {
             <Button variant="outline" size="sm" onClick={() => setIsTestNotifOpen(false)} className="text-xs border-slate-200">
               Cancel
             </Button>
-            <Button
-              size="sm"
-              onClick={handleSendTestNotification}
-              disabled={isSendingNotif}
+            <Button 
+              size="sm" 
+              onClick={handleSendTestNotification} 
+              disabled={isSendingNotif} 
               className="text-xs bg-[#fe6905] hover:bg-[#e55e04] text-white"
             >
               {isSendingNotif ? "Dispatching..." : "Send Notification"}
