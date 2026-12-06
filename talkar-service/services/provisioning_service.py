@@ -190,20 +190,16 @@ async def run_provisioning(customer_id: int, plan: str = None, db: AsyncSession 
             )
         else:
             tts_provider = tier_cfg["tts_provider"]
+            stt_provider = tier_cfg.get("stt_provider", "deepgram")
+            llm_model = tier_cfg["llm_model"]
 
-            # Build TTS/STT config based on provider
+            # Build TTS config based on provider
             if tts_provider == "elevenlabs":
                 tts_config = {
                     "provider": "elevenlabs",
                     "api_key": settings.TALKAR_ELEVENLABS_KEY or "",
                     "model": "eleven_flash_v2_5",
                     "voice": "21m00Tcm4TlvDq8ikWAM",  # Rachel voice (default)
-                }
-                stt_config = {
-                    "provider": "deepgram",
-                    "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                    "model": "nova-3-general",
-                    "language": "multi",
                 }
             elif tts_provider == "smallest_ai":
                 tts_config = {
@@ -212,12 +208,6 @@ async def run_provisioning(customer_id: int, plan: str = None, db: AsyncSession 
                     "model": "lightning_v3.1_pro",
                     "voice": tier_cfg.get("default_voice_id", "mishka"),
                 }
-                stt_config = {
-                    "provider": "deepgram",
-                    "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                    "model": "flux-general-multi",
-                    "language": "multi",
-                }
             else:  # deepgram
                 tts_config = {
                     "provider": "deepgram",
@@ -225,11 +215,47 @@ async def run_provisioning(customer_id: int, plan: str = None, db: AsyncSession 
                     "model": "aura-2-thalia-en",
                     "voice": "aura-2-thalia-en",
                 }
+
+            # Build STT config based on provider
+            if stt_provider == "sarvam":
+                stt_config = {
+                    "provider": "sarvam",
+                    "api_key": settings.TALKAR_SARVAM_KEY or "",
+                    "model": "saaras:v4-legacy",
+                    "start_speech_volume_threshold": -42.0,
+                    "positive_speech_threshold": 0.65,
+                    "min_speech_frames": 2,
+                    "high_vad_sensitivity": False,
+                    "mode": "transcribe",
+                    "language": "unknown",
+                }
+            elif stt_provider in ("smallest", "smallest_ai"):
+                stt_config = {
+                    "provider": "smallest",
+                    "api_key": settings.TALKAR_SMALLEST_AI_KEY or "",
+                    "model": "pulse",
+                }
+            else:  # deepgram
                 stt_config = {
                     "provider": "deepgram",
                     "api_key": settings.TALKAR_DEEPGRAM_KEY or "",
-                    "model": "flux-general-multi",
+                    "model": "nova-3-general" if tts_provider == "elevenlabs" else "flux-general-multi",
                     "language": "multi",
+                }
+
+            # Build LLM config based on model
+            if str(llm_model).startswith("sarvam"):
+                llm_config = {
+                    "provider": "sarvam",
+                    "api_key": settings.TALKAR_SARVAM_KEY or "",
+                    "model": llm_model,
+                    "temperature": 0.3,
+                }
+            else:
+                llm_config = {
+                    "provider": "openai",
+                    "api_key": settings.TALKAR_OPENAI_KEY or "",
+                    "model": llm_model,
                 }
 
             model_config = {
@@ -238,11 +264,7 @@ async def run_provisioning(customer_id: int, plan: str = None, db: AsyncSession 
                 "byok": {
                     "mode": "pipeline",
                     "pipeline": {
-                        "llm": {
-                            "provider": "openai",
-                            "api_key": settings.TALKAR_OPENAI_KEY or "",
-                            "model": tier_cfg["llm_model"],
-                        },
+                        "llm": llm_config,
                         "tts": tts_config,
                         "stt": stt_config,
                     },

@@ -1746,6 +1746,7 @@ export default function CustomerDetailPage() {
                     <SelectContent className="bg-white border-slate-200">
                       <SelectItem value="gpt-4o-mini">gpt-4o-mini</SelectItem>
                       <SelectItem value="gpt-4o">gpt-4o</SelectItem>
+                      <SelectItem value="sarvam-105b-conversations">sarvam-105b-conversations (Sarvam)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1767,6 +1768,7 @@ export default function CustomerDetailPage() {
                     <SelectContent className="bg-white border-slate-200">
                       <SelectItem value="deepgram">Deepgram</SelectItem>
                       <SelectItem value="smallest">Smallest AI</SelectItem>
+                      <SelectItem value="sarvam">Sarvam (saaras:v4)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
