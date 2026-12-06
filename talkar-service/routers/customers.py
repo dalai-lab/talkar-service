@@ -2303,12 +2303,14 @@ async def get_internal_stack_keys(
             "sarvam_llm": settings.TALKAR_SARVAM_KEY or "",
             "smallest_tts": settings.TALKAR_SMALLEST_AI_KEY or "",
             "sarvam_stt": settings.TALKAR_SARVAM_KEY or "",
+            "openai_extraction": getattr(settings, "TALKAR_OPENAI_KEY", "") or getattr(settings, "OPENAI_API_KEY", "") or "",
         }
     if data.stack == "passport":
         return {
             "sarvam_llm": settings.TALKAR_SARVAM_KEY or "",
             "deepgram_tts": settings.TALKAR_DEEPGRAM_KEY or "",
             "deepgram_stt": settings.TALKAR_DEEPGRAM_KEY or "",
+            "openai_extraction": getattr(settings, "TALKAR_OPENAI_KEY", "") or getattr(settings, "OPENAI_API_KEY", "") or "",
         }
     raise HTTPException(status_code=400, detail="Unsupported stack")
 
