@@ -546,6 +546,16 @@ async def update_customer(customer_id: int, data: CustomerUpdateRequest, db: Asy
 
         await db.commit()
 
+        # Capture scalar values before run_provisioning in case db session expires attributes
+        master_plan = sub.plan if sub else data.tier
+        master_rate = (
+            sub.per_minute_rate_paise
+            if (sub and sub.per_minute_rate_paise is not None)
+            else tier_cfg["per_minute_rate_paise"]
+        )
+        master_custom_config = sub.custom_config if sub else None
+        master_custom_label = sub.custom_plan_label if sub else None
+
         # Re-run provisioning to update Dograh org config (LLM model, TTS, limits)
         if customer.status in ("active", "agent_building", "pending_deposit"):
             from services.provisioning_service import run_provisioning
@@ -555,26 +565,25 @@ async def update_customer(customer_id: int, data: CustomerUpdateRequest, db: Asy
                 # Don't fail the whole request — tier is saved, provisioning can be retried
                 import logging
                 logging.getLogger(__name__).error(f"Re-provisioning failed after tier upgrade: {e}")
-                
+
         # Cascade to sub-orgs (Risk 3)
-        master_sub = sub
-        sub_orgs_res = await db.execute(select(Customer).where(Customer.billing_org_id == customer.id))
+        sub_orgs_res = await db.execute(select(Customer).where(Customer.billing_org_id == customer_id))
         for sub_org in sub_orgs_res.scalars().all():
             sub_sub_res = await db.execute(select(Subscription).where(Subscription.customer_id == sub_org.id))
             sub_sub = sub_sub_res.scalar_one_or_none()
             if sub_sub:
-                sub_sub.plan = master_sub.plan if master_sub else data.tier
-                sub_sub.per_minute_rate_paise = master_sub.per_minute_rate_paise if (master_sub and master_sub.per_minute_rate_paise is not None) else tier_cfg["per_minute_rate_paise"]
-                sub_sub.custom_config = master_sub.custom_config if master_sub else None
-                sub_sub.custom_plan_label = master_sub.custom_plan_label if master_sub else None
+                sub_sub.plan = master_plan
+                sub_sub.per_minute_rate_paise = master_rate
+                sub_sub.custom_config = master_custom_config
+                sub_sub.custom_plan_label = master_custom_label
             else:
                 sub_sub = Subscription(
                     customer_id=sub_org.id,
-                    plan=master_sub.plan if master_sub else data.tier,
-                    per_minute_rate_paise=master_sub.per_minute_rate_paise if (master_sub and master_sub.per_minute_rate_paise is not None) else tier_cfg["per_minute_rate_paise"],
+                    plan=master_plan,
+                    per_minute_rate_paise=master_rate,
                     status="active",
-                    custom_config=master_sub.custom_config if master_sub else None,
-                    custom_plan_label=master_sub.custom_plan_label if master_sub else None,
+                    custom_config=master_custom_config,
+                    custom_plan_label=master_custom_label,
                 )
                 db.add(sub_sub)
                 
