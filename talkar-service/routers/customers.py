@@ -2279,6 +2279,40 @@ async def update_customer_voice(
     return {"status": "success", "voice_id": data.voice_id, "provider": dograh_provider}
 
 
+class InternalStackKeysRequest(BaseModel):
+    stack: str
+
+
+@router.post("/internal/stack-keys")
+async def get_internal_stack_keys(
+    data: InternalStackKeysRequest,
+    authorization: Optional[str] = Header(None),
+):
+    """Service-to-service endpoint returning managed stack API keys to voice-agent."""
+    import hmac
+
+    expected_token = getattr(settings, "TALKAR_BILLING_API_TOKEN", "") or "change-me-in-production-billing-token"
+    provided = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        provided = authorization[7:].strip()
+    if not provided or not hmac.compare_digest(provided, expected_token):
+        raise HTTPException(status_code=401, detail="Unauthorized service token")
+
+    if data.stack == "swadeshi":
+        return {
+            "sarvam_llm": settings.TALKAR_SARVAM_KEY or "",
+            "smallest_tts": settings.TALKAR_SMALLEST_AI_KEY or "",
+            "sarvam_stt": settings.TALKAR_SARVAM_KEY or "",
+        }
+    if data.stack == "passport":
+        return {
+            "sarvam_llm": settings.TALKAR_SARVAM_KEY or "",
+            "deepgram_tts": settings.TALKAR_DEEPGRAM_KEY or "",
+            "deepgram_stt": settings.TALKAR_DEEPGRAM_KEY or "",
+        }
+    raise HTTPException(status_code=400, detail="Unsupported stack")
+
+
 # ---------------------------------------------------------------------------
 # Sub-Org Spending Limits & Concurrency Quotas (Issue 5 Protection)
 # ---------------------------------------------------------------------------
