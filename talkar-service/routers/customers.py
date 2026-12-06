@@ -2298,14 +2298,14 @@ async def get_internal_stack_keys(
     if not provided or not hmac.compare_digest(provided, expected_token):
         raise HTTPException(status_code=401, detail="Unauthorized service token")
 
-    if data.stack == "swadeshi":
+    if data.stack in ("swadeshi", "swadeshi_pro"):
         return {
             "sarvam_llm": settings.TALKAR_SARVAM_KEY or "",
             "smallest_tts": settings.TALKAR_SMALLEST_AI_KEY or "",
             "sarvam_stt": settings.TALKAR_SARVAM_KEY or "",
             "openai_extraction": getattr(settings, "TALKAR_OPENAI_KEY", "") or getattr(settings, "OPENAI_API_KEY", "") or "",
         }
-    if data.stack == "passport":
+    if data.stack in ("passport", "passport_pro"):
         return {
             "sarvam_llm": settings.TALKAR_SARVAM_KEY or "",
             "deepgram_tts": settings.TALKAR_DEEPGRAM_KEY or "",
