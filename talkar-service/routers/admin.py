@@ -603,10 +603,10 @@ async def update_customer(customer_id: int, data: CustomerUpdateRequest, db: Asy
 
         from services.billing_service import sync_wallet_block_policy
         try:
-            await sync_wallet_block_policy(db, customer.id)
+            await sync_wallet_block_policy(db, customer_id)
         except Exception as e:
             import logging
-            logging.getLogger(__name__).error(f"Failed to sync wallet block policy after admin tier update for {customer.id}: {e}")
+            logging.getLogger(__name__).error(f"Failed to sync wallet block policy after admin tier update for {customer_id}: {e}")
     else:
         if not data.status:  # only commit if status block didn't already commit
             await db.commit()
