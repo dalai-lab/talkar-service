@@ -2499,7 +2499,7 @@ async def update_auto_recharge(
 
 class UsageByRunsRequest(BaseModel):
     dograh_org_id: int
-    run_ids: List[int] = []
+    run_ids: list[int] = []
 
 
 @router.post("/usage/by-runs")
