@@ -118,6 +118,39 @@ async def upsert_org_config(org_id: int, key: str, value: Any):
     except Exception as e:
         logger.debug(f"REST call to Dograh failed for upsert_org_config ({org_id}): {e}. Attempting DB fallback.")
 
+
+async def rotate_provider_key(
+    *,
+    provider: str,
+    new_api_key: str,
+    old_api_key: Optional[str] = None,
+    replace_all_for_provider: bool = False,
+    dry_run: bool = True,
+) -> dict[str, Any]:
+    """Rotate a provider API key across all orgs/workflows in Dograh."""
+    resp = await _request_dograh_api(
+        "POST",
+        "/api/v1/internal/rotate-provider-key",
+        json={
+            "provider": provider,
+            "new_api_key": new_api_key,
+            "old_api_key": old_api_key,
+            "replace_all_for_provider": replace_all_for_provider,
+            "dry_run": dry_run,
+        },
+        timeout=30.0,
+    )
+    if resp is None:
+        raise RuntimeError("DOGRAH_API_URL is not configured or Dograh client is mocked")
+    if resp.status_code != 200:
+        detail = resp.text
+        try:
+            detail = resp.json().get("detail", detail)
+        except Exception:
+            pass
+        raise RuntimeError(f"Dograh rotate-provider-key returned {resp.status_code}: {detail}")
+    return resp.json()
+
     if not _has_dograh_db() and not _is_mocked():
         logger.error(f"Failed to upsert config '{key}' for org {org_id}: REST API failed and Dograh DB not configured.")
         return

@@ -8,12 +8,24 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
-import { Users, Search, ChevronRight } from "lucide-react";
+import { Users, Search, ChevronRight, KeyRound, X } from "lucide-react";
+
+const MANAGED_PROVIDERS = ["openai", "sarvam", "smallest", "deepgram", "elevenlabs"];
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [rotateOpen, setRotateOpen] = useState(false);
+  const [rotateProvider, setRotateProvider] = useState("openai");
+  const [customProvider, setCustomProvider] = useState("");
+  const [useEnvKey, setUseEnvKey] = useState(true);
+  const [newApiKey, setNewApiKey] = useState("");
+  const [oldApiKey, setOldApiKey] = useState("");
+  const [replaceAllForProvider, setReplaceAllForProvider] = useState(true);
+  const [rotateBusy, setRotateBusy] = useState(false);
+  const [rotateError, setRotateError] = useState("");
+  const [rotateResult, setRotateResult] = useState<any>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -34,6 +46,37 @@ export default function CustomersPage() {
     }
   };
 
+  const handleRotateProviderKey = async (dryRun: boolean) => {
+    setRotateBusy(true);
+    setRotateError("");
+    try {
+      const targetProvider =
+        rotateProvider === "custom" ? customProvider.trim().toLowerCase() : rotateProvider;
+      const isManaged = MANAGED_PROVIDERS.includes(targetProvider);
+      const res = await adminFetch("/admin/rotate-provider-key", {
+        method: "POST",
+        body: JSON.stringify({
+          provider: targetProvider,
+          use_env_key: isManaged ? useEnvKey : false,
+          new_api_key: !isManaged || !useEnvKey ? newApiKey.trim() : undefined,
+          old_api_key: !replaceAllForProvider ? oldApiKey.trim() : undefined,
+          replace_all_for_provider: replaceAllForProvider,
+          dry_run: dryRun,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setRotateError(data?.detail || "Key rotation failed");
+      } else {
+        setRotateResult(data);
+      }
+    } catch (e: any) {
+      setRotateError(e?.message || "Network error");
+    } finally {
+      setRotateBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -46,6 +89,19 @@ export default function CustomersPage() {
             View, inspect, and configure accounts for all Talkar customers.
           </p>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setRotateError("");
+            setRotateResult(null);
+            setRotateOpen(true);
+          }}
+          className="h-8 px-3 text-xs font-medium border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-none cursor-pointer"
+        >
+          <KeyRound className="w-3.5 h-3.5 mr-1.5 text-[#fe6905]" />
+          Rotate Provider Key
+        </Button>
       </div>
 
       {/* Search Filter */}
@@ -124,6 +180,145 @@ export default function CustomersPage() {
           </Table>
         </CardContent>
       </Card>
+
+      {rotateOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white border border-slate-200 p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Rotate Provider API Key</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Updates only <code className="text-slate-700">api_key</code> for matching provider slots—models, plans, and overrides stay intact.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRotateOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Provider</label>
+                <select
+                  value={rotateProvider}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRotateProvider(val);
+                    if (val === "custom") setUseEnvKey(false);
+                    setRotateResult(null);
+                  }}
+                  className="w-full h-9 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800"
+                >
+                  <option value="openai">OpenAI (openai)</option>
+                  <option value="sarvam">Sarvam (sarvam)</option>
+                  <option value="smallest">Smallest AI (smallest)</option>
+                  <option value="deepgram">Deepgram (deepgram)</option>
+                  <option value="elevenlabs">ElevenLabs (elevenlabs)</option>
+                  <option value="custom">Other / Custom Provider...</option>
+                </select>
+                {rotateProvider === "custom" && (
+                  <Input
+                    placeholder="e.g. anthropic, google, groq, azure, cartesia"
+                    value={customProvider}
+                    onChange={(e) => setCustomProvider(e.target.value)}
+                    className="mt-2 h-8 text-xs"
+                  />
+                )}
+              </div>
+
+              {MANAGED_PROVIDERS.includes(rotateProvider) && (
+                <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useEnvKey}
+                    onChange={(e) => setUseEnvKey(e.target.checked)}
+                  />
+                  <span>Use current server <code className="text-slate-900">.env</code> key for this provider</span>
+                </label>
+              )}
+
+              {(!MANAGED_PROVIDERS.includes(rotateProvider) || !useEnvKey) && (
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">New API Key</label>
+                  <Input
+                    type="password"
+                    placeholder="Paste new provider API key..."
+                    value={newApiKey}
+                    onChange={(e) => setNewApiKey(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2 pt-1 border-t border-slate-100">
+                <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={replaceAllForProvider}
+                    onChange={(e) => setReplaceAllForProvider(e.target.checked)}
+                  />
+                  <span>Replace all keys for this provider across all accounts</span>
+                </label>
+                {!replaceAllForProvider && (
+                  <Input
+                    type="password"
+                    placeholder="Only replace slots matching compromised old key..."
+                    value={oldApiKey}
+                    onChange={(e) => setOldApiKey(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                )}
+              </div>
+
+              {rotateError && (
+                <div className="rounded-md bg-red-50 border border-red-200 px-3 py-2 text-red-700">
+                  {rotateError}
+                </div>
+              )}
+
+              {rotateResult && (
+                <div className="rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-slate-700 space-y-1">
+                  <div className="font-semibold">
+                    {rotateResult.dry_run ? "Dry-Run Preview" : "Rotation Applied"} ({rotateResult.provider})
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 text-[11px]">
+                    <span>Orgs scanned: {rotateResult.orgs_scanned}</span>
+                    <span>Orgs updated: {rotateResult.orgs_updated}</span>
+                    <span>Workflows updated: {rotateResult.workflows_updated}</span>
+                    <span>Definitions updated: {rotateResult.definitions_updated}</span>
+                    <span>Slots updated: {rotateResult.slots_updated}</span>
+                    <span>Skipped (other key): {rotateResult.slots_skipped_other_key}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={rotateBusy}
+                onClick={() => handleRotateProviderKey(true)}
+                className="h-8 text-xs cursor-pointer"
+              >
+                {rotateBusy ? "Running..." : "Preview (Dry Run)"}
+              </Button>
+              <Button
+                size="sm"
+                disabled={rotateBusy}
+                onClick={() => handleRotateProviderKey(false)}
+                className="h-8 text-xs bg-[#fe6905] hover:bg-[#e55d00] text-white cursor-pointer"
+              >
+                {rotateBusy ? "Applying..." : "Apply to All Accounts"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

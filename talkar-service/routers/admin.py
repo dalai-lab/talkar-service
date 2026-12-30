@@ -4020,3 +4020,70 @@ async def delete_customer_account(
     }
 
 
+class RotateProviderKeyAdminRequest(BaseModel):
+    provider: str
+    use_env_key: bool = True
+    new_api_key: Optional[str] = None
+    old_api_key: Optional[str] = None
+    replace_all_for_provider: bool = False
+    dry_run: bool = True
+
+
+_ENV_PROVIDER_KEY_RESOLVERS = {
+    "openai": lambda s: getattr(s, "TALKAR_OPENAI_KEY", "") or getattr(s, "OPENAI_API_KEY", ""),
+    "sarvam": lambda s: getattr(s, "TALKAR_SARVAM_KEY", "") or getattr(s, "SARVAM_API_KEY", ""),
+    "smallest": lambda s: getattr(s, "TALKAR_SMALLEST_AI_KEY", "") or getattr(s, "TALKAR_SMALLEST_KEY", ""),
+    "smallest_ai": lambda s: getattr(s, "TALKAR_SMALLEST_AI_KEY", "") or getattr(s, "TALKAR_SMALLEST_KEY", ""),
+    "deepgram": lambda s: getattr(s, "TALKAR_DEEPGRAM_KEY", ""),
+    "elevenlabs": lambda s: getattr(s, "TALKAR_ELEVENLABS_KEY", ""),
+}
+
+
+@router.post("/rotate-provider-key")
+async def rotate_provider_key_admin(
+    data: RotateProviderKeyAdminRequest,
+    current_admin: TalkarAdmin = Depends(get_current_admin),
+):
+    """Admin endpoint to rotate any provider API key across all Voice Agent orgs and workflows."""
+    from config import settings
+    from services import dograh_client
+
+    norm_provider = (data.provider or "").strip().lower()
+    if not norm_provider:
+        raise HTTPException(400, "provider is required")
+
+    if data.use_env_key:
+        resolver = _ENV_PROVIDER_KEY_RESOLVERS.get(norm_provider)
+        if not resolver:
+            raise HTTPException(
+                400,
+                f"No managed .env key configured for provider '{norm_provider}'. Provide new_api_key manually.",
+            )
+        new_key = (resolver(settings) or "").strip()
+        if not new_key:
+            raise HTTPException(400, f"Managed .env key for '{norm_provider}' is empty on server")
+    else:
+        new_key = (data.new_api_key or "").strip()
+        if not new_key:
+            raise HTTPException(400, "new_api_key is required when use_env_key is false")
+
+    try:
+        result = await dograh_client.rotate_provider_key(
+            provider=norm_provider,
+            new_api_key=new_key,
+            old_api_key=(data.old_api_key or "").strip() or None,
+            replace_all_for_provider=data.replace_all_for_provider,
+            dry_run=data.dry_run,
+        )
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+
+    logger.info(
+        f"[KeyRotation] Admin '{current_admin.email}' ran rotate-provider-key "
+        f"provider={result.get('provider')} dry_run={result.get('dry_run')} "
+        f"orgs={result.get('orgs_updated')} workflows={result.get('workflows_updated')} "
+        f"defs={result.get('definitions_updated')} slots={result.get('slots_updated')}"
+    )
+    return result
+
+
