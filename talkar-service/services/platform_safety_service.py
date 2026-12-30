@@ -688,7 +688,7 @@ class PlatformSafetyService:
             try:
                 resp = await _request_dograh_api(
                     "POST",
-                    "/internal/platform-safety/pause-campaigns",
+                    "/api/v1/internal/platform-safety/pause-campaigns",
                     json=payload,
                     timeout=5.0,
                 )
@@ -739,7 +739,7 @@ class PlatformSafetyService:
         try:
             resp = await _request_dograh_api(
                 "POST",
-                "/internal/platform-safety/resume-campaigns",
+                "/api/v1/internal/platform-safety/resume-campaigns",
                 json={"campaign_ids": campaign_ids},
                 timeout=5.0,
             )
@@ -754,7 +754,7 @@ class PlatformSafetyService:
         try:
             resp = await _request_dograh_api(
                 "GET",
-                "/internal/platform-safety/live-counts",
+                "/api/v1/internal/platform-safety/live-counts",
                 timeout=3.0,
             )
             if resp is not None and resp.status_code == 200:
