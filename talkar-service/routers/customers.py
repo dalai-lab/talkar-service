@@ -2297,15 +2297,23 @@ class InternalStackKeysRequest(BaseModel):
 async def get_internal_stack_keys(
     data: InternalStackKeysRequest,
     authorization: Optional[str] = Header(None),
+    x_talkar_email: Optional[str] = Header(None, alias="X-Talkar-Email"),
+    x_talkar_user_id: Optional[str] = Header(None, alias="X-Talkar-User-Id"),
 ):
     """Service-to-service endpoint returning managed stack API keys to voice-agent."""
     import hmac
 
-    expected_token = getattr(settings, "TALKAR_BILLING_API_TOKEN", "") or "change-me-in-production-billing-token"
+    if (x_talkar_email and x_talkar_email.strip()) or (x_talkar_user_id and x_talkar_user_id.strip()):
+        raise HTTPException(
+            status_code=403,
+            detail="Internal service endpoint cannot be accessed with forwarded user context",
+        )
+
+    expected_token = getattr(settings, "TALKAR_BILLING_API_TOKEN", "")
     provided = ""
     if authorization and authorization.lower().startswith("bearer "):
         provided = authorization[7:].strip()
-    if not provided or not hmac.compare_digest(provided, expected_token):
+    if not expected_token or not provided or not hmac.compare_digest(provided, expected_token):
         raise HTTPException(status_code=401, detail="Unauthorized service token")
 
     if data.stack in ("swadeshi", "swadeshi_pro"):

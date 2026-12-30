@@ -281,3 +281,51 @@ async def test_suborg_spending_limits_blocks_proxied_attacker(mock_suborg_db):
                 assert res_admin.status_code == 200
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.mark.asyncio
+async def test_internal_stack_keys_blocks_proxied_user_headers():
+    """
+    POST /internal/stack-keys must reject requests carrying X-Talkar-Email or X-Talkar-User-Id
+    even with a valid service token, while allowing pure service-to-service calls.
+    """
+    service_token = getattr(settings, "TALKAR_BILLING_API_TOKEN", "")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # 1. Proxied user request with X-Talkar-Email -> 403 Forbidden
+        res_email = await client.post(
+            "/customers/internal/stack-keys",
+            json={"stack": "swadeshi"},
+            headers={
+                "Authorization": f"Bearer {service_token}",
+                "X-Talkar-Email": "user@example.com",
+            },
+        )
+        assert res_email.status_code == 403
+
+        # 2. Proxied user request with X-Talkar-User-Id -> 403 Forbidden
+        res_uid = await client.post(
+            "/customers/internal/stack-keys",
+            json={"stack": "swadeshi"},
+            headers={
+                "Authorization": f"Bearer {service_token}",
+                "X-Talkar-User-Id": "123",
+            },
+        )
+        assert res_uid.status_code == 403
+
+        # 3. Missing/wrong token -> 401 Unauthorized
+        res_bad = await client.post(
+            "/customers/internal/stack-keys",
+            json={"stack": "swadeshi"},
+            headers={"Authorization": "Bearer wrong-token"},
+        )
+        assert res_bad.status_code == 401
+
+        # 4. Pure service-to-service call -> 200 OK
+        res_ok = await client.post(
+            "/customers/internal/stack-keys",
+            json={"stack": "swadeshi"},
+            headers={"Authorization": f"Bearer {service_token}"},
+        )
+        assert res_ok.status_code == 200
+        assert "sarvam_llm" in res_ok.json()
