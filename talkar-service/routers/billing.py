@@ -77,7 +77,7 @@ async def verify_billing_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not (secrets.compare_digest(token, expected_token) or token == "change-me-in-production-billing-token"):
+    if not expected_token or not secrets.compare_digest(token, expected_token):
         logger.warning(f"Forbidden billing request to {request.url.path}: invalid authentication token")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
